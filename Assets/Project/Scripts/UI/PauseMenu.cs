@@ -30,6 +30,8 @@ public class PauseMenu : MonoBehaviour
     void Update()
     {
         if (ReportCard.IsOpen || ReportCard.JustClosed) return;
+        // Escape cancels a key rebind in Settings; don't also close the menu on that press.
+        if (TroUble.Input.InputReader.IsRebinding || TroUble.Input.InputReader.RebindEndedFrame == Time.frameCount) return;
         if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
         {
             if (settingsPanel != null && settingsPanel.activeSelf) CloseSettings();

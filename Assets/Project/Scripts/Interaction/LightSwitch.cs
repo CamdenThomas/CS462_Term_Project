@@ -3,7 +3,7 @@ using TroUble.Data;
 
 namespace TroUble.Interaction {
     /// <summary>
-    /// A wall switch or a lamp: press E to turn its lights on or off. The fixture meshes stop glowing while off, and
+    /// A wall switch or a lamp: click it to turn its lights on or off. The fixture meshes stop glowing while off, and
     /// anything that animates the bulb (a FlickerLight) is paused with it.
     /// The switch reads its state from its first light, so two switches wired to the same lights (bottom and top of
     /// the stairs) always agree. The state the lights have in the scene is how they start.

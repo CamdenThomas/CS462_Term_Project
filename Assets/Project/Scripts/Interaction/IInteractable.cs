@@ -1,6 +1,7 @@
 namespace TroUble.Interaction {
     /// <summary>
-    /// Anything the player can press E on. HoldTime 0 means instant; more than 0 means a timed hold.
+    /// Anything the player can use (click, by default). HoldTime 0 means instant; more than 0 means a timed hold.
+    /// Hiding spots are not interactables: they use crouch instead (see IHideSpot).
     /// </summary>
     public interface IInteractable {
         string Prompt { get; }

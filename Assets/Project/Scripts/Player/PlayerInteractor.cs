@@ -6,9 +6,13 @@ using TroUble.Interaction;
 
 namespace TroUble.Player {
     /// <summary>
-    /// Finds what the player is looking at and uses it on E. Talks to the UI only through channels.
+    /// Finds what the player is looking at. Use (click) works things: doors, cabinets, pickups, switches.
+    /// Crouch works hiding spots, but only a fresh crouch press made while looking at the spot, so walking
+    /// past a vent while already crouched never pulls you in. Talks to the UI only through channels.
     /// </summary>
     public class PlayerInteractor : MonoBehaviour, IInteractor {
+        private enum HoldKind { None, Use, Hide }
+
         [SerializeField] private InputReader input;
         [SerializeField] private PlayerController controller;
         [SerializeField] private Inventory inventory;
@@ -18,11 +22,21 @@ namespace TroUble.Player {
         [SerializeField] private FocusChannel focusChanged;
         [SerializeField] private FloatChannel interactProgress;
 
-        private IInteractable focused;
-        private IInteractable hideSpot;
+        [Header( "Squeezing into a hiding spot" )]
+        [Tooltip( "Crouching drops the eyes, which can slide the view off a low vent. Mid-squeeze the spot stays "
+            + "picked while it is this much past reach..." )]
+        [SerializeField] private float squeezeSlack = 0.5f;
+        [Tooltip( "...and within this many degrees of where the player is looking." )]
+        [SerializeField] private float squeezeAngle = 40f;
+
+        private IInteractable focused;      // something to use
+        private IHideSpot focusedSpot;      // somewhere to hide
+        private IHideSpot hideSpot;         // where the player is hidden right now
         private bool lookingAtOffLimits;
-        private bool holding;
+        private HoldKind holding;
         private float holdTimer;
+        private Vector3 lastHitPoint;
+        private Vector3 squeezePoint;
 
         public Transform Transform => transform;
         public IItemHolder Items => inventory;
@@ -36,94 +50,169 @@ namespace TroUble.Player {
         public IInteractable Focused => focused;
 
         private void OnEnable() {
-            input.InteractStarted += BeginInteract;
-            input.InteractCanceled += CancelInteract;
+            input.InteractStarted += OnUsePressed;
+            input.InteractCanceled += OnUseReleased;
+            input.CrouchChanged += OnCrouch;
         }
 
         private void OnDisable() {
-            input.InteractStarted -= BeginInteract;
-            input.InteractCanceled -= CancelInteract;
-            if ( focused != null ) { SetFocus( null ); }
+            input.InteractStarted -= OnUsePressed;
+            input.InteractCanceled -= OnUseReleased;
+            input.CrouchChanged -= OnCrouch;
+            SetFocus( null, null, true );
         }
 
         private void Update() {
-            IInteractable found = FindFocus();
-            if ( found != focused ) { SetFocus( found ); }
-            if ( holding ) { TickHold( Time.deltaTime ); }
+            Look( out IInteractable use, out IHideSpot spot );
+            if ( holding == HoldKind.Hide && spot != focusedSpot && StillFacingSqueeze() ) {
+                use = null;
+                spot = focusedSpot;
+            }
+            SetFocus( use, spot, false );
+            if ( holding != HoldKind.None ) { TickHold( Time.deltaTime ); }
         }
 
-        private IInteractable FindFocus() {
+        private void Look( out IInteractable use, out IHideSpot spot ) {
+            use = null;
+            spot = null;
             lookingAtOffLimits = false;
 
-            // Tucked away, the only thing in reach is the spot itself, wherever the player is looking.
-            if ( IsHidden ) { return hideSpot; }
+            // Tucked away, the only thing in reach is the way out, wherever the player is looking.
+            if ( IsHidden ) { spot = hideSpot; return; }
 
             Transform eye = cam.transform;
-            if ( !Physics.Raycast( eye.position, eye.forward, out RaycastHit hit, reach, mask ) ) { return null; }
+            if ( !Physics.Raycast( eye.position, eye.forward, out RaycastHit hit, reach, mask ) ) { return; }
+            lastHitPoint = hit.point;
 
-            // Off-limits places count even where there is nothing to press E on, like the inside of a cabinet.
+            // Off-limits places count even where there is nothing to use, like the inside of a cabinet.
             lookingAtOffLimits = hit.collider.GetComponentInParent<OffLimits>() != null;
 
             // The collider is often on a child (a door's panel), so look up the hierarchy for the script.
+            IHideSpot hide = hit.collider.GetComponentInParent<IHideSpot>();
+            if ( hide != null ) {
+                if ( hide.CanHide( this ) ) { spot = hide; }
+                return;
+            }
+
             IInteractable target = hit.collider.GetComponentInParent<IInteractable>();
-            if ( target == null || !target.CanInteract( this ) ) { return null; }
-            return target;
+            if ( target != null && target.CanInteract( this ) ) { use = target; }
         }
 
-        private void SetFocus( IInteractable target ) {
-            focused = target;
-            CancelInteract();
+        // Looking at something new cancels whatever was being held.
+        private void SetFocus( IInteractable use, IHideSpot spot, bool force ) {
+            if ( !force && use == focused && spot == focusedSpot ) { return; }
+            focused = use;
+            focusedSpot = spot;
+            CancelHold();
             RaiseFocus();
         }
 
         private void RaiseFocus() {
-            bool hasFocus = focused != null;
-            focusChanged.Raise( new FocusInfo {
-                HasFocus = hasFocus,
-                Prompt = hasFocus ? focused.Prompt : string.Empty,
-                HoldTime = hasFocus ? focused.HoldTime : 0f
-            } );
+            FocusInfo info = new FocusInfo();
+            if ( IsHidden && hideSpot != null ) {
+                info.HasFocus = true;
+                info.Prompt = hideSpot.ExitPrompt;
+                info.Input = PromptInput.Crouch;
+            } else if ( focusedSpot != null ) {
+                info.HasFocus = true;
+                info.Prompt = focusedSpot.HidePrompt;
+                info.HoldTime = focusedSpot.SqueezeTime;
+                info.Input = PromptInput.Crouch;
+            } else if ( focused != null ) {
+                info.HasFocus = true;
+                info.Prompt = focused.Prompt;
+                info.HoldTime = focused.HoldTime;
+                info.Input = PromptInput.Use;
+            }
+            focusChanged.Raise( info );
         }
 
-        // E pressed. Instant things happen now; timed things start filling the bar.
-        private void BeginInteract() {
+        // Use pressed. Hidden, it climbs out. Instant things happen now; timed things start filling the ring.
+        private void OnUsePressed() {
+            if ( IsHidden ) { ExitHide(); return; }
             if ( focused == null ) { return; }
             if ( focused.HoldTime <= 0f ) { Use( focused ); return; }
-            holding = true;
+            StartHold( HoldKind.Use );
+        }
+
+        private void OnUseReleased() {
+            if ( holding == HoldKind.Use ) { CancelHold(); }
+        }
+
+        // Crouch pressed or released. Only the press edge can start a hide; being crouched already does nothing.
+        private void OnCrouch( bool pressed ) {
+            if ( !pressed ) {
+                if ( holding == HoldKind.Hide ) { CancelHold(); }
+                return;
+            }
+            if ( IsHidden ) { ExitHide(); return; }
+            if ( focusedSpot == null ) { return; }
+            if ( focusedSpot.SqueezeTime <= 0f ) { EnterHide( focusedSpot ); return; }
+            squeezePoint = lastHitPoint;
+            StartHold( HoldKind.Hide );
+        }
+
+        // Still close to and roughly facing the spot the squeeze started on (walking or turning away cancels).
+        private bool StillFacingSqueeze() {
+            Transform eye = cam.transform;
+            Vector3 toSpot = squeezePoint - eye.position;
+            return toSpot.magnitude <= reach + squeezeSlack && Vector3.Angle( eye.forward, toSpot ) <= squeezeAngle;
+        }
+
+        private void StartHold( HoldKind kind ) {
+            holding = kind;
             holdTimer = 0f;
         }
 
-        // E released, or the player looked away.
-        private void CancelInteract() {
-            holding = false;
+        private void CancelHold() {
+            holding = HoldKind.None;
             holdTimer = 0f;
             interactProgress.Raise( 0f );
         }
 
         private void TickHold( float dt ) {
+            float duration = holding == HoldKind.Hide ? focusedSpot.SqueezeTime : focused.HoldTime;
             holdTimer += dt;
-            float progress = Mathf.Clamp01( holdTimer / focused.HoldTime );
+            float progress = duration > 0f ? Mathf.Clamp01( holdTimer / duration ) : 1f;
             interactProgress.Raise( progress );
             if ( progress < 1f ) { return; }
 
-            IInteractable target = focused;
-            CancelInteract();
-            Use( target );
+            HoldKind done = holding;
+            CancelHold();
+            if ( done == HoldKind.Hide ) { EnterHide( focusedSpot ); }
+            else { Use( focused ); }
         }
 
         private void Use( IInteractable target ) {
             target.Interact( this );
-            hideSpot = IsHidden ? target : null;
             // Using something can change its prompt ("Open" becomes "Close") or remove it (a pickup),
             // so look again and tell the UI what is in front of the player now.
-            SetFocus( FindFocus() );
+            Refocus();
         }
 
-        // Called by a HidingSpot, on the way in and on the way out (including when it pushes the player out).
+        private void EnterHide( IHideSpot spot ) {
+            hideSpot = spot;
+            spot.Enter( this );
+            Refocus();
+        }
+
+        private void ExitHide() {
+            if ( hideSpot != null ) { hideSpot.Exit(); }
+        }
+
+        private void Refocus() {
+            Look( out IInteractable use, out IHideSpot spot );
+            SetFocus( use, spot, true );
+        }
+
+        // Called by a hiding spot on the way in and on the way out (including when it pushes the player out).
         public void SetHidden( bool hidden, Transform spot ) {
             IsHidden = hidden;
-            if ( !hidden ) { hideSpot = null; }
             controller.SetHidden( hidden, spot );
+            if ( !hidden ) {
+                hideSpot = null;
+                Refocus();
+            }
         }
     }
 }
