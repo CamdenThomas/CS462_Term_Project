@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using TroUble.Data;
 using TroUble.Input;
@@ -30,10 +31,17 @@ namespace TroUble.Player {
         private bool crouchHeld;
         private bool crouched;
         private bool hidden;
+        private bool lying;
+        private bool moveReleased;     // lying down, moving only gets you up once the keys were let go first
+        private Transform getUpPoint;
         private float verticalSpeed;
 
         public MoveMode Mode { get; private set; }
         public Vector3 Velocity { get; private set; }
+        public bool IsLying => lying;
+
+        /// <summary>Raised when the player gets out of bed, by moving or by GetUp.</summary>
+        public event Action GotUp;
 
         private void Awake() { body = GetComponent<CharacterController>(); }
 
@@ -57,6 +65,13 @@ namespace TroUble.Player {
         private void OnCrouch( bool held ) { crouchHeld = held; }
 
         private void Update() {
+            if ( lying ) {
+                // Lying still counts as Hidden for footsteps and creaks: the body isn't moving.
+                Mode = MoveMode.Hidden;
+                if ( moveInput.sqrMagnitude < 0.01f ) { moveReleased = true; }
+                else if ( moveReleased ) { GetUp(); }
+                return;
+            }
             UpdateMode();
             if ( hidden ) { return; }
             ApplyMovement( Time.deltaTime );
@@ -112,6 +127,41 @@ namespace TroUble.Player {
             transform.rotation = Quaternion.Euler( 0f, spot.eulerAngles.y, 0f );
             look.SetPitch( 0f );
             body.enabled = !hide;
+            verticalSpeed = 0f;
+            Velocity = Vector3.zero;
+        }
+
+        /// <summary>
+        /// Lie down (in bed). Eyes is where the eyes go and which way they look. Moving, or GetUp, stands the
+        /// player at getUp.
+        /// </summary>
+        public void LieDown( Transform eyes, Transform getUp ) {
+            lying = true;
+            getUpPoint = getUp;
+            moveReleased = moveInput.sqrMagnitude < 0.01f;
+            body.enabled = false;
+            float eye = crouched ? crouchEye : standEye;
+            transform.position = eyes.position - Vector3.up * eye;
+            transform.rotation = Quaternion.Euler( 0f, eyes.eulerAngles.y, 0f );
+            look.SetPitch( Mathf.DeltaAngle( 0f, eyes.eulerAngles.x ) );
+            verticalSpeed = 0f;
+            Velocity = Vector3.zero;
+        }
+
+        public void GetUp() {
+            if ( !lying ) { return; }
+            lying = false;
+            PlaceAt( getUpPoint );
+            GotUp?.Invoke();
+        }
+
+        /// <summary>Stand the player at a spot, facing the way it faces.</summary>
+        public void PlaceAt( Transform spot ) {
+            body.enabled = false;
+            transform.position = spot.position;
+            transform.rotation = Quaternion.Euler( 0f, spot.eulerAngles.y, 0f );
+            look.SetPitch( 0f );
+            body.enabled = !hidden && !lying;
             verticalSpeed = 0f;
             Velocity = Vector3.zero;
         }

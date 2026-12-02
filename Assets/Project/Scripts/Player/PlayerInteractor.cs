@@ -37,10 +37,13 @@ namespace TroUble.Player {
         private float holdTimer;
         private Vector3 lastHitPoint;
         private Vector3 squeezePoint;
+        private IInteractable restingOn;    // the bed the player is lying in
+        private string raisedPrompt;
 
         public Transform Transform => transform;
         public IItemHolder Items => inventory;
         public bool IsHidden { get; private set; }
+        public bool IsLyingDown => controller.IsLying;
 
         /// <summary>
         /// True while the player is doing something a parent would mind: looking at something off limits from
@@ -53,12 +56,14 @@ namespace TroUble.Player {
             input.InteractStarted += OnUsePressed;
             input.InteractCanceled += OnUseReleased;
             input.CrouchChanged += OnCrouch;
+            controller.GotUp += OnGotUp;
         }
 
         private void OnDisable() {
             input.InteractStarted -= OnUsePressed;
             input.InteractCanceled -= OnUseReleased;
             input.CrouchChanged -= OnCrouch;
+            controller.GotUp -= OnGotUp;
             SetFocus( null, null, true );
         }
 
@@ -69,6 +74,8 @@ namespace TroUble.Player {
                 spot = focusedSpot;
             }
             SetFocus( use, spot, false );
+            // The same thing can change what it offers ("Get up" becomes "Sleep" at bedtime); keep the prompt honest.
+            if ( focused != null && focused.Prompt != raisedPrompt ) { RaiseFocus(); }
             if ( holding != HoldKind.None ) { TickHold( Time.deltaTime ); }
         }
 
@@ -79,6 +86,8 @@ namespace TroUble.Player {
 
             // Tucked away, the only thing in reach is the way out, wherever the player is looking.
             if ( IsHidden ) { spot = hideSpot; return; }
+            // Lying in bed, the bed is all there is.
+            if ( IsLyingDown ) { use = restingOn; return; }
 
             Transform eye = cam.transform;
             if ( !Physics.Raycast( eye.position, eye.forward, out RaycastHit hit, reach, mask ) ) { return; }
@@ -109,6 +118,7 @@ namespace TroUble.Player {
 
         private void RaiseFocus() {
             FocusInfo info = new FocusInfo();
+            raisedPrompt = focused != null ? focused.Prompt : null;
             if ( IsHidden && hideSpot != null ) {
                 info.HasFocus = true;
                 info.Prompt = hideSpot.ExitPrompt;
@@ -203,6 +213,27 @@ namespace TroUble.Player {
         private void Refocus() {
             Look( out IInteractable use, out IHideSpot spot );
             SetFocus( use, spot, true );
+        }
+
+        public void LieDown( IInteractable on, Transform eyes, Transform getUp ) {
+            ExitHide();
+            restingOn = on;
+            controller.LieDown( eyes, getUp );
+            Refocus();
+        }
+
+        public void GetUp() { controller.GetUp(); }
+
+        private void OnGotUp() {
+            restingOn = null;
+            Refocus();
+        }
+
+        /// <summary>Out of any hiding spot and out of bed, standing (before being moved somewhere by the day).</summary>
+        public void StandUp() {
+            ExitHide();
+            GetUp();
+            CancelHold();
         }
 
         // Called by a hiding spot on the way in and on the way out (including when it pushes the player out).

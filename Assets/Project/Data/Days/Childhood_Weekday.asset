@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 61c48bf83b3c94ad6af80074300f1069, type: 3}
+  m_Name: Childhood_Weekday
+  m_EditorClassIdentifier: TroUble.Data::TroUble.Data.DayPlan
+  <WakeHour>k__BackingField: 6.5
+  <SchoolDoorOpensHour>k__BackingField: 7
+  <MissBusHour>k__BackingField: 7.833
+  <HomeHour>k__BackingField: 15.5
+  <DinnerHour>k__BackingField: 18
+  <LightsOutHour>k__BackingField: 21.5
+  <SleepFromHour>k__BackingField: 20
+  <PassOutHour>k__BackingField: 26
+  <TiredBelowHours>k__BackingField: 7.5
+  <MorningMinutesPerHour>k__BackingField: 1.6
+  <AfternoonMinutesPerHour>k__BackingField: 2
+  <EveningMinutesPerHour>k__BackingField: 2
+  <NightMinutesPerHour>k__BackingField: 1.5
+  <DayNames>k__BackingField:
+  - Monday
+  - Tuesday
+  - Wednesday
+  - Thursday
+  - Friday
+  <SchoolFlavor>k__BackingField:
+  - Someone traded you half a sandwich for a rock. Good deal.
+  - Recess was cut short because of a bee.
+  - The substitute didn't know anyone's name.
+  - You saw a kid throw up on the bus. Not you, at least.
+  - Library day. You checked out the book with the scariest cover.

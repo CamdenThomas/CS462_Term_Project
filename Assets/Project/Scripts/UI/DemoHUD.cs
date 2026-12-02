@@ -52,7 +52,8 @@ namespace TroUble.UI {
             inventoryChanged.Unsubscribe( OnInventory );
         }
 
-        private void OnCaught( CatchReport report ) { caughtBanner.SetActive( true ); }
+        // The day's "CAUGHT" card replaced this banner; it stays off.
+        private void OnCaught( CatchReport report ) { }
 
         private void OnWon() { wonBanner.SetActive( true ); }
 

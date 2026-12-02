@@ -11,6 +11,7 @@ namespace TroUble.Interaction {
 
         private bool collected;
 
+        public ItemData Item => item;
         public string Prompt => $"Take {item.DisplayName}";
         public float HoldTime => 0f;
 
@@ -22,6 +23,12 @@ namespace TroUble.Interaction {
             collected = true;
             if ( pickupSound != null ) { pickupSound.PlayAt( transform.position ); }
             gameObject.SetActive( false );
+        }
+
+        /// <summary>Put the item back where it was found (a parent took it off you).</summary>
+        public void Restore() {
+            collected = false;
+            gameObject.SetActive( true );
         }
     }
 }
