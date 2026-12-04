@@ -85,6 +85,17 @@ namespace TroUble.AI {
         [SerializeField] private float lingerTime = 3f;
         [SerializeField] private FloatChannel suspicionRaised;
 
+        [Header( "Dozing (Doze entries)" )]
+        [Tooltip( "Seconds seated before the eyes close." )]
+        [SerializeField] private float dozeAfter = 25f;
+        [Tooltip( "Woken up, seconds before nodding off again." )]
+        [SerializeField] private float redozeAfter = 45f;
+        [Tooltip( "Noises (footsteps, creaks) within their radius wake a dozer. Leave empty to sleep through anything." )]
+        [SerializeField] private NoiseChannel noiseMade;
+        [SerializeField, Range( 0f, 1f )] private float snoreVolume = 0.5f;
+        [SerializeField] private UnityEngine.Audio.AudioMixerGroup snoreOutput;
+        [SerializeField] private List<string> wokenLines = new() { "Hm? I'm awake. I'm watching this.", "Wha-- who's there?", "I wasn't asleep." };
+
         [Header( "Channels" )]
         [SerializeField] private ClockChannel clockTicked;
 
@@ -117,20 +128,28 @@ namespace TroUble.AI {
         public bool Arrived => arrived;
         /// <summary>The last room check's verdict, for tests: "in bed", "out of bed" or "empty".</summary>
         public string LastRoomCheck { get; private set; }
+        /// <summary>She just looked into your room: "in bed", "out of bed" or "empty" (for the cookie questions).</summary>
+        public event System.Action<string> RoomChecked;
 
         [RuntimeInitializeOnLoadMethod( RuntimeInitializeLoadType.SubsystemRegistration )]
         private static void ResetStatics() { doors.Clear(); doorCenters.Clear(); }
 
         private Light[] ownLights = System.Array.Empty<Light>();
+        private bool dozing;
+        private float dozeTimer;
+        private Waypoint seat;
+        private AudioSource snore;
         private TVSet watching;
         private Errand errand;
         private Leg leg;
 
         /// <summary>Off the schedule, dealing with something.</summary>
+        /// <summary>Nodded off in their seat: eyes shut, snoring.</summary>
+        public bool Dozing => dozing;
         public bool OnErrand => errand != null;
         public Errand CurrentErrand => errand;
         /// <summary>Home, awake, not mid-call or mid-check, not already busy: someone who can go and see.</summary>
-        public bool Available => hasTime && entries.Count > 0 && !IsHidden && errand == null && !Blocking;
+        public bool Available => hasTime && entries.Count > 0 && !IsHidden && errand == null && !Blocking && !dozing;
         /// <summary>The TV she's watching, or null.</summary>
         public TVSet Watching => watching;
         /// <summary>For tests: what the errand is doing ("Walk", "Work", "WalkToYou", "LookIn") or "".</summary>
@@ -177,11 +196,14 @@ namespace TroUble.AI {
         private void OnEnable() {
             clockTicked.Subscribe( OnClock );
             perception.Spotted += OnSpotted;
+            if ( noiseMade != null ) { noiseMade.Subscribe( OnNoise ); }
         }
 
         private void OnDisable() {
             clockTicked.Unsubscribe( OnClock );
             perception.Spotted -= OnSpotted;
+            if ( noiseMade != null ) { noiseMade.Unsubscribe( OnNoise ); }
+            StopDozing( false );
         }
 
         private void Start() { FindDoors(); }
@@ -229,6 +251,7 @@ namespace TroUble.AI {
 
             UpdateDoors();
             if ( seating ) { Settle(); }
+            TickDoze();
 
             // Something caught her eye: stop and turn toward it until she loses interest. (Seated, she just looks.)
             if ( perception.enabled && perception.Awareness >= noticeAt && !IsSitting ) {
@@ -260,8 +283,17 @@ namespace TroUble.AI {
             entryIndex = index;
             ScheduleEntry e = Current;
             Resolve( e );
+            // Already in this seat (sitting on into a doze, or back after a doze): stay put.
+            if ( IsSitting && IsSeat( e.Activity ) && stops.Count > 0 && stops[0] == seat && errand == null ) {
+                stopIndex = 0;
+                arrived = true;
+                done = true;
+                dozeTimer = dozeAfter;
+                if ( e.Activity != ParentActivity.Doze ) { StopDozing( false ); }
+                return;
+            }
             // Heading back to the seat in front of the TV she left on (after an errand): leave it on.
-            bool sameTv = e.Activity == ParentActivity.Sit && stops.Count > 0 && stops[0].Tv != null && stops[0].Tv == watching;
+            bool sameTv = IsSeat( e.Activity ) && stops.Count > 0 && stops[0].Tv != null && stops[0].Tv == watching;
             GetUp( true, sameTv );
             Hide( false, false );
             alerted = false;
@@ -292,10 +324,14 @@ namespace TroUble.AI {
             Waypoint w = stops[0];
             switch ( e.Activity ) {
                 case ParentActivity.Sit:
+                case ParentActivity.Doze:
                     agent.Release();
                     transform.SetPositionAndRotation( w.transform.position, w.transform.rotation );
                     SetSitting( true );
+                    seat = w;
                     WatchTV( w.Tv, false );
+                    // Jumped into the middle of it: already asleep.
+                    if ( e.Activity == ParentActivity.Doze ) { StartDozing(); }
                     break;
                 case ParentActivity.Sleep:
                 case ParentActivity.Away:
@@ -335,7 +371,10 @@ namespace TroUble.AI {
 
             switch ( e.Activity ) {
                 case ParentActivity.Sit:
+                case ParentActivity.Doze:
                     agent.Release();
+                    seat = w;
+                    dozeTimer = dozeAfter;
                     seatFromPos = transform.position;
                     seatFromRot = transform.rotation;
                     seatT = 0f;
@@ -406,6 +445,7 @@ namespace TroUble.AI {
             }
             if ( speaker != null ) { speaker.Say( bark, interrupt: true ); }
             if ( suspicion > 0f && suspicionRaised != null ) { suspicionRaised.Raise( suspicion ); }
+            RoomChecked?.Invoke( LastRoomCheck );
         }
 
         // ---- Sitting, hiding, lights ----
@@ -425,11 +465,68 @@ namespace TroUble.AI {
         // (with a click, unless the clock jumped), unless she's keeping it on to come straight back.
         private void GetUp( bool click = true, bool keepTv = false ) {
             seating = false;
+            StopDozing( false );
             if ( !keepTv ) { WatchTV( null, click ); }
             if ( !IsSitting ) { return; }
             SetSitting( false );
+            seat = null;
             agent.Warp( transform.position, transform.rotation );
         }
+
+        // ---- Dozing ----
+
+        private static bool IsSeat( ParentActivity a ) => a == ParentActivity.Sit || a == ParentActivity.Doze;
+
+        private void TickDoze() {
+            if ( dozing || !IsSitting || seating || errand != null || entryIndex < 0 || Current.Activity != ParentActivity.Doze ) { return; }
+            dozeTimer -= Time.deltaTime;
+            if ( dozeTimer <= 0f ) { StartDozing(); }
+        }
+
+        private void StartDozing() {
+            if ( dozing ) { return; }
+            dozing = true;
+            perception.enabled = false;
+            foreach ( Light l in ownLights ) { if ( l != null ) { l.enabled = false; } }
+            if ( snore == null ) {
+                Transform head = eye != null ? eye : transform;
+                snore = head.gameObject.AddComponent<AudioSource>();
+                snore.clip = ProceduralSound.Get( ProceduralSound.Kind.Snore );
+                snore.loop = true;
+                snore.playOnAwake = false;
+                snore.spatialBlend = 1f;
+                snore.rolloffMode = AudioRolloffMode.Linear;
+                snore.minDistance = 1f;
+                snore.maxDistance = 13f;
+                snore.dopplerLevel = 0f;
+                snore.outputAudioMixerGroup = snoreOutput;
+                SoundOcclusion.Attach( snore );
+            }
+            snore.volume = snoreVolume;
+            snore.time = Random.Range( 0f, snore.clip.length * 0.9f );
+            snore.Play();
+        }
+
+        // Awake again: eyes open. Startled = woken by a noise (a grumble, then they nod off again later).
+        private void StopDozing( bool startled ) {
+            if ( !dozing ) { return; }
+            dozing = false;
+            if ( !IsHidden ) {
+                perception.enabled = true;
+                foreach ( Light l in ownLights ) { if ( l != null ) { l.enabled = true; } }
+            }
+            if ( snore != null ) { snore.Stop(); }
+            dozeTimer = redozeAfter;
+            if ( startled && wokenLines.Count > 0 ) { SayLine( wokenLines[Random.Range( 0, wokenLines.Count )] ); }
+        }
+
+        private void OnNoise( NoiseEvent e ) {
+            if ( !dozing ) { return; }
+            if ( Vector3.Distance( e.Position, transform.position ) <= e.Radius ) { StopDozing( true ); }
+        }
+
+        /// <summary>For tests: drop off now (as if dozeAfter had passed).</summary>
+        public void DozeNow() { if ( IsSitting && entryIndex >= 0 && Current.Activity == ParentActivity.Doze ) { StartDozing(); } }
 
         private void WatchTV( TVSet tv, bool click ) {
             if ( tv == watching ) { return; }

@@ -56,6 +56,13 @@ MonoBehaviour:
     Speak: 0
     Bark: 0
     Sound: {fileID: 0}
+  - StartHour: 20.5
+    WaypointId: Couch_Dad
+    Activity: 7
+    Light: 0
+    Speak: 0
+    Bark: 0
+    Sound: {fileID: 0}
   - StartHour: 22
     WaypointId: Bed_Dad
     Activity: 3

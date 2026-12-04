@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 3297617052044798162}
   - component: {fileID: 5599500134781009884}
   - component: {fileID: 1728747960874959223}
+  - component: {fileID: 3286837149564036761}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -101,6 +102,7 @@ MonoBehaviour:
   crouchHeight: 0.8
   standEye: 1.1
   crouchEye: 0.7
+  bodyWidth: 0.3
   lyingPitchMin: -85
   lyingPitchMax: 10
   getUpTime: 0.7
@@ -152,6 +154,26 @@ MonoBehaviour:
   smearChance: 0.35
   inventoryChanged: {fileID: 11400000, guid: 09883ba6dd5d343c2b3b8be34da66482, type: 2}
   handsChanged: {fileID: 11400000, guid: d3a6f06510644ce99ddf7ecb4d3e40f5, type: 2}
+--- !u!114 &3286837149564036761
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 234941059155428317}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f750d59d27148be9672947af28a1b7b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TroUble.Audio::TroUble.Audio.Footsteps
+  step: {fileID: 11400000, guid: c0e0b6996a1640a89c29eee749e7ca88, type: 2}
+  strideLength: 0.55
+  player: {fileID: 3297617052044798162}
+  noiseMade: {fileID: 11400000, guid: e94dd57fa11434d3aaa7b5c127a27e11, type: 2}
+  crouchScale: 0.3
+  walkScale: 0.7
+  sprintScale: 1
+  sprintNoiseMultiplier: 2
 --- !u!1 &469485166894693031
 GameObject:
   m_ObjectHideFlags: 0

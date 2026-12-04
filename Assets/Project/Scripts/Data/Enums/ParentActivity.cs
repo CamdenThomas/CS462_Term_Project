@@ -14,6 +14,11 @@ namespace TroUble.Data {
         /// <summary>Walk to the foot of the stairs and call up that it is bedtime.</summary>
         BedtimeCall,
         /// <summary>Walk to your door, look in, and react to where you are: in bed, up, or gone.</summary>
-        RoomCheck
+        RoomCheck,
+        /// <summary>
+        /// Sit (like Sit) and nod off after a while: eyes shut (can't see you), snoring. A noise close by wakes them
+        /// with a start; left alone, they drop off again. Already sitting at that seat, they just stay put.
+        /// </summary>
+        Doze
     }
 }

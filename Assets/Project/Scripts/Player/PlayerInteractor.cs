@@ -49,6 +49,7 @@ namespace TroUble.Player {
         private IHideSpot hideSpot;         // where the player is hidden right now
         private bool lookingAtOffLimits;
         private HoldKind holding;
+        private IHoldFeedback holdFeedback;
         private float holdTimer;
         private float slipTimer;
         private Vector3 lastHitPoint;
@@ -88,6 +89,7 @@ namespace TroUble.Player {
         }
 
         private void OnDisable() {
+            if ( holding != HoldKind.None ) { CancelHold(); }   // frozen behind a card mid-hold: let go
             input.InteractStarted -= OnUsePressed;
             input.InteractCanceled -= OnUseReleased;
             input.CrouchChanged -= OnCrouch;
@@ -330,12 +332,21 @@ namespace TroUble.Player {
         private void StartHold( HoldKind kind ) {
             holding = kind;
             holdTimer = 0f;
+            if ( kind == HoldKind.Use && focused is IHoldFeedback fb ) {
+                holdFeedback = fb;
+                fb.HoldStarted( this );
+            }
         }
 
-        private void CancelHold() {
+        private void CancelHold( bool finished = false ) {
             holding = HoldKind.None;
             holdTimer = 0f;
             interactProgress.Raise( 0f );
+            if ( holdFeedback != null ) {
+                IHoldFeedback fb = holdFeedback;
+                holdFeedback = null;
+                fb.HoldStopped( this, finished );
+            }
         }
 
         private void TickHold( float dt ) {
@@ -351,7 +362,7 @@ namespace TroUble.Player {
             if ( progress < 1f ) { return; }
 
             HoldKind done = holding;
-            CancelHold();
+            CancelHold( true );
             if ( done == HoldKind.Hide ) { EnterHide( focusedSpot ); }
             else if ( done == HoldKind.Eat ) { Eat( eating ); }
             else { Use( focused ); }

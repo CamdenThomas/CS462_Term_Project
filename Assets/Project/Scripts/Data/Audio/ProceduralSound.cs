@@ -25,7 +25,12 @@ namespace TroUble.Data {
             Grate,      // a vent cover lifted and set back: a light, tinny rattle
             Shatter,    // a mug hitting a tile floor: the crack, then bits skittering
             Beep,       // a router finishing its boot: two short electronic tones
-            Water       // loop: a tap running into a tub
+            Water,      // loop: a tap running into a tub
+            Slipper,    // Mom's house slippers: a soft quick shuffle, the sole scuffing more than landing
+            Boot,       // Dad's work boots: a heavy heel thud into the floorboards, then the toe
+            Sneaker,    // the kid's sneakers: a light soft pat
+            Snore,      // loop: Dad asleep in front of the TV, a rattling breath in, a long breath out
+            Blips       // loop: a handheld game going: quick square-wave beeps and a bassline, small and tinny
         }
 
         public const int Rate = 44100;
@@ -40,6 +45,9 @@ namespace TroUble.Data {
             Kind.Duct => 3,
             Kind.Grate => 3,
             Kind.Shatter => 3,
+            Kind.Slipper => 5,
+            Kind.Boot => 5,
+            Kind.Sneaker => 4,
             Kind.None => 0,
             _ => 1
         };
@@ -67,6 +75,11 @@ namespace TroUble.Data {
                 Kind.Shatter => Shatter( take ),
                 Kind.Beep => Beep(),
                 Kind.Water => Water(),
+                Kind.Slipper => Slipper( take ),
+                Kind.Boot => Boot( take ),
+                Kind.Sneaker => Sneaker( take ),
+                Kind.Snore => Snore(),
+                Kind.Blips => Blips(),
                 _ => ToyPiano( take )
             };
             Normalize( data, 0.9f );
@@ -238,6 +251,76 @@ namespace TroUble.Data {
                 d[i] = 0.5f * a * Square( 1760f, t ) + 0.5f * b * Square( 2637f, t );
             }
             LowPass( d, 6000f );
+            return d;
+        }
+
+        // Felt sliding on wood: a short swish of soft noise that swells and fades ("shff"), with only a faint
+        // muffled pat under it. Quiet up close, but it has its own texture, so you know it's her.
+        private static float[] Slipper( int take ) {
+            var rng = new System.Random( 9000 + take );
+            float len = 0.26f + 0.06f * R( rng );
+            float[] d = new float[Samples( len )];
+            float attack = 0.035f + 0.02f * R( rng );
+            float cutoff = 1400f + 900f * R( rng );
+            float a = 1f - Mathf.Exp( -2f * Mathf.PI * cutoff / Rate ), lo = 0f, lo2 = 0f;
+            float hp = 1f - Mathf.Exp( -2f * Mathf.PI * 350f / Rate ), base_ = 0f;
+            float patAt = 0.02f + 0.03f * R( rng );
+            float decay = 0.06f + 0.03f * R( rng );
+            var pat = new Resonator( 110f + 30f * R( rng ), 90f );
+            for ( int i = 0; i < d.Length; i++ ) {
+                float t = i / ( float ) Rate;
+                lo += a * ( ( R( rng ) * 2f - 1f ) - lo );
+                lo2 += a * ( lo - lo2 );
+                base_ += hp * ( lo2 - base_ );
+                float swish = lo2 - base_;                                   // band-passed: no rumble, no fizz
+                float env = t < attack ? t / attack : Mathf.Exp( -( t - attack ) / decay );
+                env *= 1f + 0.25f * Mathf.Sin( 2f * Mathf.PI * ( 18f + 6f * take ) * t );   // the sole catching on the grain
+                float u = t - patAt;
+                float kick = u >= 0f && u < 0.004f ? ( R( rng ) * 2f - 1f ) : 0f;
+                d[i] = swish * env * 3.2f + pat.Run( kick ) * 0.9f;
+            }
+            return d;
+        }
+
+        // A heavy hard sole: the heel lands (a deep thump the boards carry, a woody knock on top), then the toe
+        // comes down a beat later, softer. Lower and slower than anyone else's, so it reads as Dad through a floor.
+        private static float[] Boot( int take ) {
+            var rng = new System.Random( 9500 + take );
+            float[] d = new float[Samples( 0.42f )];
+            float toeAt = 0.085f + 0.035f * R( rng );
+            var board = new Resonator( 190f + 70f * R( rng ), 45f );
+            var knock = new Resonator( 850f + 500f * R( rng ), 260f );
+            var board2 = new Resonator( 320f + 60f * R( rng ), 70f );
+            float thumpHz = 62f + 14f * R( rng );
+            for ( int i = 0; i < d.Length; i++ ) {
+                float t = i / ( float ) Rate;
+                float heel = t < 0.006f ? ( R( rng ) * 2f - 1f ) * ( 1f - t / 0.006f ) : 0f;
+                float u = t - toeAt;
+                float toe = u >= 0f && u < 0.005f ? ( R( rng ) * 2f - 1f ) * ( 1f - u / 0.005f ) * 0.45f : 0f;
+                float thump = Mathf.Sin( 2f * Mathf.PI * thumpHz * t ) * Mathf.Exp( -t / 0.055f ) * 1.1f;
+                if ( u > 0f ) { thump += Mathf.Sin( 2f * Mathf.PI * ( thumpHz * 1.15f ) * u ) * Mathf.Exp( -u / 0.04f ) * 0.4f; }
+                float grit = ( R( rng ) * 2f - 1f ) * Mathf.Exp( -t / 0.03f ) * 0.08f;
+                d[i] = thump + board.Run( heel + toe ) * 5f + board2.Run( heel ) * 2f + knock.Run( heel + toe * 0.6f ) * 1.6f + grit;
+            }
+            return d;
+        }
+
+        // Rubber soles: a small, soft, fairly bright pat with a tiny squeak of grip in some takes.
+        private static float[] Sneaker( int take ) {
+            var rng = new System.Random( 9800 + take );
+            float[] d = new float[Samples( 0.16f )];
+            var body = new Resonator( 160f + 50f * R( rng ), 120f );
+            var tap = new Resonator( 1300f + 600f * R( rng ), 700f );
+            bool squeak = take % 2 == 1;
+            float sqHz = 2600f + 600f * R( rng );
+            for ( int i = 0; i < d.Length; i++ ) {
+                float t = i / ( float ) Rate;
+                float hit = t < 0.004f ? ( R( rng ) * 2f - 1f ) * ( 1f - t / 0.004f ) : 0f;
+                float v = body.Run( hit ) * 4f + tap.Run( hit ) * 1.2f;
+                float sq = t - 0.03f;
+                if ( squeak && sq > 0f && sq < 0.04f ) { v += 0.05f * Mathf.Sin( 2f * Mathf.PI * ( sqHz + 400f * sq / 0.04f ) * t ) * Mathf.Sin( Mathf.PI * sq / 0.04f ); }
+                d[i] = v;
+            }
             return d;
         }
 
@@ -423,6 +506,56 @@ namespace TroUble.Data {
         }
 
         // ------------------------------------------------------------ helpers
+
+        // In through the nose with the soft palate flapping (a low buzz on breath noise), then out, then a pause.
+        // 5 s, and every part fades to nothing at the seam.
+        private static float[] Snore() {
+            var rng = new System.Random( 9900 );
+            const float len = 5f;
+            float[] breath = Noise( rng, len, 1f, 900f );
+            float[] d = new float[breath.Length];
+            for ( int i = 0; i < d.Length; i++ ) {
+                float t = i / ( float ) Rate;
+                float v = 0f;
+                if ( t < 1.7f ) {
+                    float u = t / 1.7f;
+                    float env = Mathf.Sin( Mathf.PI * Mathf.Pow( u, 0.8f ) );
+                    float flap = 0.5f + 0.5f * Mathf.Sin( 2f * Mathf.PI * ( 26f + 8f * u ) * t );
+                    v = breath[i] * env * ( 0.35f + 0.9f * flap * flap ) + 0.25f * env * Mathf.Sin( 2f * Mathf.PI * ( 52f + 10f * u ) * t ) * flap;
+                } else if ( t < 3.6f ) {
+                    float u = ( t - 1.7f ) / 1.9f;
+                    v = breath[i] * Mathf.Sin( Mathf.PI * u ) * 0.32f * ( 1f - 0.4f * u );   // the "pfff" out
+                }
+                d[i] = v;
+            }
+            LowPass( d, 2400f );
+            return d;
+        }
+
+        // A little handheld game: a square-wave tune over a bass note, both looping on whole beats (4 s).
+        private static float[] Blips() {
+            const float len = 4f, beat = 0.125f;
+            int[] tune = { 0, 4, 7, 12, 7, 4, 0, -1, 2, 5, 9, 14, 9, 5, 2, -1, 4, 7, 11, 16, 11, 7, 4, -1, 0, 7, 12, 7, 0, -1, -5, -1 };
+            float[] d = new float[Samples( len )];
+            for ( int i = 0; i < d.Length; i++ ) {
+                float t = i / ( float ) Rate;
+                int step = Mathf.FloorToInt( t / beat ) % tune.Length;
+                float u = t - Mathf.Floor( t / beat ) * beat;
+                float v = 0f;
+                if ( tune[step] >= -12 && tune[step] != -1 ) {
+                    float hz = 880f * Mathf.Pow( 2f, tune[step] / 12f );
+                    float env = Mathf.Clamp01( u / 0.003f ) * Mathf.Exp( -u / 0.07f );
+                    v += 0.5f * env * Mathf.Sign( Mathf.Sin( 2f * Mathf.PI * hz * t ) );
+                }
+                int bar = Mathf.FloorToInt( t / ( beat * 8f ) ) % 4;
+                float bass = 110f * Mathf.Pow( 2f, new[] { 0, 2, 4, 0 }[bar] / 12f );
+                float bu = t - Mathf.Floor( t / ( beat * 2f ) ) * beat * 2f;
+                v += 0.3f * Mathf.Exp( -bu / 0.12f ) * ( Mathf.Repeat( bass * t, 1f ) < 0.5f ? 1f : -1f );
+                d[i] = v;
+            }
+            LowPass( d, 5000f );
+            return d;
+        }
 
         private static int Samples( float seconds ) => Mathf.Max( 1, Mathf.RoundToInt( seconds * Rate ) );
         private static float R( System.Random rng ) => ( float ) rng.NextDouble();

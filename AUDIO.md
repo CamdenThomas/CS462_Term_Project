@@ -21,7 +21,11 @@ With no music in normal play, the house carries the mood. These sounds are made 
 - **Distractions:** the mug smashing on the kitchen floor (`SFX_Cup_Shatter`, generated, three takes; parents hear it 8 m away), the router's boot beep once Dad has it working again (`SFX_Router_Beep`), and the tub tap running upstairs (a generated water loop on `Tub_Tap`, muffled through walls, that fades out when Mom turns it off).
 - **ToyPiano:** your battery toy piano on the rug sometimes plays the start of its tune at night, slowing and going flat. It's the batteries. It never starts while you're right next to it.
 
-An `SfxCue` with no recordings plays its `Stand In` sound instead (SFX_TV_Click, SFX_Fridge_Stop). Recordings added to its Clips list take over. Each play picks a random take, never the same one twice in a row. SFX_FloorCreak uses the five recorded takes in `DriveAssets/SFX/House`. SFX_House_Creak plays the same takes slowed to about 0.6 speed (a creak of timber far off), and SFX_House_Settle is the generated groan.
+- **Footsteps:** each person in the house has their own step, so you can tell who's coming without seeing them. Mom wears slippers (`SFX_Footstep_Mom`: a soft, quick scuff, heard to 12 m). Dad wears work boots (`SFX_Footstep_Dad`: a heavy heel-then-toe thud, heard to 22 m). You wear sneakers (`SFX_Footstep_Kid`: a light pat). All three are generated, five takes each (four for yours).
+- **Dad dozing:** from 8:30 pm Dad dozes on the couch and snores (generated loop, `SFX` mixer group). He wakes to any noise raised on the `NoiseMade` channel near him: your footsteps (crouched steps are quiet enough to creep past), the creaky boards and the handheld game. Then he nods off again.
+- **Brother's handheld game:** playing it loops tinny square-wave blips (`Blips`), which also raise `NoiseMade` (6 m radius).
+
+An `SfxCue` with no recordings plays its `Stand In` sound instead (SFX_TV_Click, SFX_Fridge_Stop, the three footstep cues). Recordings added to its Clips list take over. Each play picks a random take, never the same one twice in a row. SFX_FloorCreak uses the five recorded takes in `DriveAssets/SFX/House`. SFX_House_Creak plays the same takes slowed to about 0.6 speed (a creak of timber far off), and SFX_House_Settle is the generated groan.
 
 ## Walls, doors and rooms
 
