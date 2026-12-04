@@ -4,5 +4,6 @@ namespace TroUble.Data {
     public struct TaskStatus {
         public TaskData Task;
         public bool Done;
+        public bool Missed;
     }
 }

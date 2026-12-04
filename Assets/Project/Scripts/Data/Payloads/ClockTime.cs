@@ -15,6 +15,13 @@ namespace TroUble.Data {
         public int Hour24 => Mathf.FloorToInt( Mathf.Repeat( Hour, 24f ) );
         public int Minute => Mathf.FloorToInt( Mathf.Repeat( Hour, 1f ) * 60f );
 
+        /// <summary>An hour without AM/PM, for tight spaces like the to-do note: 9:05.</summary>
+        public static string FormatShort( float hour ) {
+            int total = Mathf.RoundToInt( Mathf.Repeat( hour, 24f ) * 60f ) % ( 24 * 60 );
+            int hh = total / 60 % 12 == 0 ? 12 : total / 60 % 12;
+            return $"{hh}:{total % 60:00}";
+        }
+
         /// <summary>An hour as players read it: 9:05 PM.</summary>
         public static string Format( float hour ) {
             int total = Mathf.RoundToInt( Mathf.Repeat( hour, 24f ) * 60f ) % ( 24 * 60 );

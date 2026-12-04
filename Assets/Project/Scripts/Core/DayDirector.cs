@@ -8,6 +8,7 @@ using TroUble.Events;
 using TroUble.Input;
 using TroUble.Interaction;
 using TroUble.Player;
+using TroUble.Rules;
 
 namespace TroUble.Core {
     /// <summary>
@@ -26,11 +27,16 @@ namespace TroUble.Core {
             public bool PassedOut;
             public bool AsleepInRoom = true;
             public int TimesCaught;
+            public List<string> TasksDone = new();
+            public List<string> TasksMissed = new();
+            public bool HadHomework;
+            public bool HomeworkDone;
         }
 
         [SerializeField] private DayPlan plan;
         [SerializeField] private GameClock clock;
         [SerializeField] private PlayerAnchor player;
+        [SerializeField] private TaskBoard taskBoard;
         [SerializeField] private InputReader input;
 
         [Header( "Places" )]
@@ -109,6 +115,7 @@ namespace TroUble.Core {
             clock.Set( day, plan.WakeHour );
             yield return Card( plan.DayName( day ).ToUpper(), MorningText(), () => {
                 hands.StandUp();
+                ClearOvernightItems();
                 bed.PutIn( hands );
             } );
             clock.Run();
@@ -135,6 +142,7 @@ namespace TroUble.Core {
             clock.Stop();
             today.SleepHour = clock.Hour;
             today.PassedOut = !wantsSleep;
+            LogTasks();
             today.AsleepInRoom = yourRoom.Contains( body.transform.position );
 
             // ---- Recap ----
@@ -192,6 +200,29 @@ namespace TroUble.Core {
             }
         }
 
+        // Bedtime: anything undone is missed. Write down how the day went for the recap and tomorrow's school card.
+        private void LogTasks() {
+            if ( taskBoard == null ) { return; }
+            taskBoard.EndDay();
+            foreach ( TaskStatus status in taskBoard.Statuses ) {
+                string name = status.Task.DisplayName.ToLower();
+                if ( status.Done ) { today.TasksDone.Add( name ); }
+                else { today.TasksMissed.Add( name ); }
+                if ( status.Task.Kind == TaskKind.Homework ) {
+                    today.HadHomework = true;
+                    today.HomeworkDone = status.Done;
+                }
+            }
+        }
+
+        // A trash bag still in your hands in the morning is just gone.
+        private void ClearOvernightItems() {
+            List<ItemData> carried = new( pockets.Items );
+            foreach ( ItemData item in carried ) {
+                if ( item.ClearsOvernight ) { pockets.Remove( item ); }
+            }
+        }
+
         // ---- Words ----
 
         private string MorningText() {
@@ -202,6 +233,11 @@ namespace TroUble.Core {
         private string SchoolText() {
             StringBuilder sb = new();
             if ( today.MissedBus ) { sb.AppendLine( "You missed the bus. Mom had to drive you, and she let you hear about it the whole way." ); }
+            if ( yesterday != null && yesterday.HadHomework ) {
+                sb.AppendLine( yesterday.HomeworkDone
+                    ? "You handed in your homework. Gold star."
+                    : "No homework again. The teacher is sending a note home." );
+            }
             if ( yesterday != null ) {
                 float slept = SleepHours( yesterday );
                 if ( yesterday.PassedOut ) { sb.AppendLine( "You fell asleep in math. And at lunch. The nurse let you nap on the cot." ); }
@@ -224,6 +260,8 @@ namespace TroUble.Core {
                 sb.AppendLine( $"You went to sleep at {ClockTime.Format( today.SleepHour )}." );
             }
             sb.AppendLine( $"That's {SleepHours( today ):0.#} hours of sleep." );
+            if ( today.TasksDone.Count > 0 ) { sb.AppendLine( "Done: " + string.Join( ", ", today.TasksDone ) + "." ); }
+            if ( today.TasksMissed.Count > 0 ) { sb.AppendLine( "Missed: " + string.Join( ", ", today.TasksMissed ) + "." ); }
             if ( today.TimesCaught > 0 ) { sb.AppendLine( today.TimesCaught == 1 ? "Caught once." : $"Caught {today.TimesCaught} times." ); }
             sb.AppendLine();
             sb.Append( $"Tomorrow is {plan.DayName( day + 1 )}." );

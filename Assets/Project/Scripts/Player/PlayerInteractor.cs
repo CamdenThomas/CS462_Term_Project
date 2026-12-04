@@ -39,6 +39,7 @@ namespace TroUble.Player {
         private Vector3 squeezePoint;
         private IInteractable restingOn;    // the bed the player is lying in
         private string raisedPrompt;
+        private readonly System.Collections.Generic.List<IInteractable> candidates = new();
 
         public Transform Transform => transform;
         public IItemHolder Items => inventory;
@@ -103,8 +104,24 @@ namespace TroUble.Player {
                 return;
             }
 
-            IInteractable target = hit.collider.GetComponentInParent<IInteractable>();
-            if ( target != null && target.CanInteract( this ) ) { use = target; }
+            use = BestUsable( hit.collider );
+        }
+
+        // An object can carry more than one interactable (the bed: lie down, or make it). Of the ones usable now,
+        // the highest priority wins; on a tie, the one closest to the collider.
+        private IInteractable BestUsable( Collider collider ) {
+            IInteractable best = null;
+            int bestPriority = int.MinValue;
+            collider.GetComponentsInParent( false, candidates );
+            foreach ( IInteractable candidate in candidates ) {
+                if ( !candidate.CanInteract( this ) ) { continue; }
+                int priority = candidate is IPriorityInteractable p ? p.Priority : 0;
+                if ( priority > bestPriority ) {
+                    best = candidate;
+                    bestPriority = priority;
+                }
+            }
+            return best;
         }
 
         // Looking at something new cancels whatever was being held.
