@@ -18,21 +18,24 @@ namespace TroUble.EditorTools {
 
         [MenuItem( "TroUble/Art/Rebuild House Textures" )]
         public static void Rebuild() {
-            // Wallpapers.
+            // Wallpapers. No strip seams, except the two the downstairs laundry and bathrooms use (kept as they are).
             Wall( "WP_Living", Living, 0.9f );
+            Wall( "WP_LivingLow", Living, 0.9f, top: false );   // under the open stairwell: no ceiling grime at the top
+            Paint( Dir + "WP_LivingUpper.png", WW, 1260, 1f, UpperH, ( x, y ) => AgeTiled( LivingFloral( x, y ), x, y, 61 ), 0.9f );   // over it: floral only, tiles upward
             Wall( "WP_Kitchen", Kitchen, 0.6f );
             Wall( "WP_Dining", Dining, 0.9f );
-            Wall( "WP_Hall", Hall, 0.7f );
             Wall( "WP_Parents", Parents, 0.6f );
             Wall( "WP_Yours", Yours, 0.6f );
-            Wall( "WP_Bath", Bath, 1.2f );
-            Wall( "WP_Paint", PaintWall, 0.4f );
+            Wall( "WP_Brother", Brother, 0.6f );
+            Wall( "WP_Closet", Closet, 0.7f );
+            Wall( "WP_Bath", Bath, 1.2f, seams: true );
+            Wall( "WP_Paint", PaintWall, 0.4f, seams: true );
+            Wall( "WP_PaintSmooth", PaintWall, 0.4f );
             // Floors and counters.
             Paint( Dir + "Lino_Kitchen.png", 512, 512, 0.6f, 0.6f, Lino, 0.6f );
             Paint( Dir + "Vinyl_Laundry.png", 512, 512, 1f, 1f, Vinyl, 0.3f );
             Paint( Dir + "Tile_BathFloor.png", 512, 512, 0.5f, 0.5f, BathFloor, 1f );
             Paint( Dir + "Laminate.png", 256, 256, 0.5f, 0.5f, Laminate, 0.2f );
-            Paint( Dir + "Tile_Backsplash.png", 256, 256, 0.3f, 0.3f, Backsplash, 1f );
             Paint( Dir + "WoodGrain.png", 512, 512, 1f, 1f, WoodGrain, 0.4f );
             // Fabrics.
             Paint( Dir + "Fabric_Plaid.png", 512, 512, 0.4f, 0.4f, Plaid, 0.5f );
@@ -46,29 +49,34 @@ namespace TroUble.EditorTools {
             Paint( Dir + "Rug_Braided.png", 512, 410, 3.0f, 2.4f, ( x, y ) => Braided( x, y, 3.0f, 2.4f ), 0.8f );
             Paint( Dir + "Rug_Runner.png", 1024, 104, 6.9f, 0.7f, ( x, y ) => Runner( x, y, 6.9f, 0.7f ), 0.6f );
             Paint( Dir + "Doormat.png", 256, 176, 0.8f, 0.55f, Coir, 1f );
-            // Stains (alpha).
+            // Decals (alpha).
             Paint( Dir + "Stain_Water.png", 256, 256, 1f, 1f, WaterStain, 0f, true );
             Paint( Dir + "Stain_Streak.png", 128, 256, 0.6f, 1.2f, Streak, 0f, true );
             Paint( Dir + "Ghost_Frame.png", 128, 128, 1f, 1f, Ghost, 0f, true );
-            // Pictures.
+            WallDecals.All( Dir );
+            // Pictures, and the woods made from the CC0 scans.
             PhotoGen.All( Dir );
+            WoodGen.All( Dir );
+            BookGen.Atlas( Dir );
             AssetDatabase.Refresh();
             foreach ( string p in AssetDatabase.FindAssets( "t:Texture2D", new[] { Dir.TrimEnd( '/' ) } ) ) {
                 string path = AssetDatabase.GUIDToAssetPath( p );
                 bool normal = path.EndsWith( "_N.png" );
-                bool alpha = path.Contains( "Stain_" ) || path.Contains( "Ghost_" );
-                bool clamp = alpha || path.Contains( "Rug_" ) || path.Contains( "Doormat" ) || path.Contains( "Photo_" ) || path.Contains( "Painting_" ) || path.Contains( "Poster_" );
+                bool alpha = path.Contains( "Stain_" ) || path.Contains( "Ghost_" ) || path.Contains( "Decal_" );
+                bool clamp = alpha || path.Contains( "Rug_" ) || path.Contains( "Doormat" ) || path.Contains( "Art_" ) || path.Contains( "Painting_" ) || path.Contains( "Poster_" ) || path.Contains( "Door_" ) || path.Contains( "Books" );
                 Import( path, normal, clamp, alpha );
             }
         }
 
-        static void Wall( string name, Func<float, float, Px> at, float bump ) {
-            Paint( Dir + name + ".png", WW, WH, 1f, WallH, ( x, y ) => Age( at( x, y ), x, y, name.GetHashCode() & 0xffff ), bump );
+        public const float UpperH = 2.56f;   // WP_LivingUpper's height: a whole number of floral rows, so it tiles upward
+
+        static void Wall( string name, Func<float, float, Px> at, float bump, bool seams = false, bool top = true ) {
+            Paint( Dir + name + ".png", WW, WH, 1f, WallH, ( x, y ) => Age( at( x, y ), x, y, name.GetHashCode() & 0xffff, seams, top ), bump );
         }
 
         // ---- Age: sun fade, smoke, seams, grime at the baseboard and ceiling ----
 
-        static Px Age( Px p, float x, float y, int seed ) {
+        static Px Age( Px p, float x, float y, int seed, bool seams, bool top ) {
             Color c = p.C;
             float low = Fbm( x, y, 0.7f, seed, 1f, 0f, 3 );
             // Sun-faded toward a washed-out, slightly yellowed gray.
@@ -76,14 +84,16 @@ namespace TroUble.EditorTools {
             c = Color.Lerp( c, washed, 0.22f + 0.15f * low );
             // Years of cigarette smoke and cooking.
             c *= Color.Lerp( Color.white, new Color( 1f, 0.93f, 0.78f ), 0.25f + 0.2f * Fbm( x, y, 0.35f, seed + 5, 1f, 0f, 2 ) );
-            // Strip seams every half meter.
-            float sx = Frac( x / 0.5f ) * 0.5f, seam = Mathf.Min( sx, 0.5f - sx );
-            if ( seam < 0.0016f ) { c *= 0.86f; p.H -= 0.4f; }
-            else if ( seam < 0.004f && Hash( Mathf.FloorToInt( y * 9f ), Mathf.FloorToInt( x / 0.5f + 0.5f ), seed ) > 0.8f ) { c *= 1.06f; p.H += 0.3f; }   // lifting a little
+            // Strip seams every half meter (only the papers kept from before have them).
+            if ( seams ) {
+                float sx = Frac( x / 0.5f ) * 0.5f, seam = Mathf.Min( sx, 0.5f - sx );
+                if ( seam < 0.0016f ) { c *= 0.86f; p.H -= 0.4f; }
+                else if ( seam < 0.004f && Hash( Mathf.FloorToInt( y * 9f ), Mathf.FloorToInt( x / 0.5f + 0.5f ), seed ) > 0.8f ) { c *= 1.06f; p.H += 0.3f; }   // lifting a little
+            }
             // Grime: the band above the baseboard (feet, vacuum, dog that died), and under the ceiling.
             float grimeN = 0.6f + 0.4f * Fbm( x, y, 0.08f, seed + 9, 1f, 0f, 3 );
             c *= 1f - 0.28f * ( 1f - Smooth( 0.08f, 0.42f, y ) ) * grimeN;
-            c *= 1f - 0.18f * Smooth( 2.25f, 2.6f, y ) * grimeN;
+            if ( top ) { c *= 1f - 0.18f * Smooth( 2.25f, 2.6f, y ) * grimeN; }
             // Hand-height smudges, faint.
             float smudge = Mathf.Clamp01( Fbm( x, y, 0.12f, seed + 13, 1f, 0f, 3 ) * 3f - 0.9f ) * ( 1f - Mathf.Abs( y - 1.15f ) / 0.45f );
             c *= 1f - 0.08f * Mathf.Max( 0f, smudge );
@@ -93,10 +103,22 @@ namespace TroUble.EditorTools {
             return new Px( c, p.H );
         }
 
+        // The same age as Age, minus the baseboard and ceiling grime, with every noise wrapping both ways (it tiles upward).
+        static Px AgeTiled( Px p, float x, float y, int seed ) {
+            Color c = p.C;
+            float low = Fbm( x, y, 0.7f, seed, 1f, UpperH, 3 );
+            Color washed = Gray( c ) * new Color( 1.08f, 1.04f, 0.92f );
+            c = Color.Lerp( c, washed, 0.22f + 0.15f * low );
+            c *= Color.Lerp( Color.white, new Color( 1f, 0.93f, 0.78f ), 0.25f + 0.2f * Fbm( x, y, 0.35f, seed + 5, 1f, UpperH, 2 ) );
+            c *= 1f + 0.035f * ( Hash( Mathf.FloorToInt( x * 700f ) % 700, Mathf.FloorToInt( y * 700f ) % 1792, seed ) - 0.5f );
+            c.a = 1f;
+            return new Px( c, p.H );
+        }
+
         // ---- Shapes ----
 
-        static float Disc( Vector2 d, float r, float soft = 0.0015f ) => 1f - Smooth( r - soft, r + soft, d.magnitude );
-        static float Ellipse( Vector2 d, float rx, float ry, float rot, float soft = 0.0015f ) {
+        internal static float Disc( Vector2 d, float r, float soft = 0.0015f ) => 1f - Smooth( r - soft, r + soft, d.magnitude );
+        internal static float Ellipse( Vector2 d, float rx, float ry, float rot, float soft = 0.0015f ) {
             float c = Mathf.Cos( rot ), s = Mathf.Sin( rot );
             var q = new Vector2( d.x * c + d.y * s, -d.x * s + d.y * c );
             float k = Mathf.Sqrt( q.x * q.x / ( rx * rx ) + q.y * q.y / ( ry * ry ) );
@@ -152,6 +174,11 @@ namespace TroUble.EditorTools {
                 return new Px( wood, 0.1f * g );
             }
             if ( y < 0.96f ) { return Rail( y, 0.88f, 0.96f, new Color( 0.36f, 0.23f, 0.13f ), x ); }
+            return LivingFloral( x, y );
+        }
+
+        // The sage floral above the rail (rows every 0.16 m from the floor, so the paper over the stairwell lines up with it).
+        static Px LivingFloral( float x, float y ) {
             Color bg = new( 0.47f, 0.53f, 0.43f );
             Vector2 d = Cell( x, y, 0.125f, 0.16f, true, out Vector2Int id );
             Color c = bg;
@@ -221,7 +248,7 @@ namespace TroUble.EditorTools {
             return new Px( col, hh );
         }
 
-        // Hall, stairs and foyer: mustard damask, tone on tone.
+        // (Was the hall's: mustard damask, tone on tone. The halls now take the living room's paper.)
         static Px Hall( float x, float y ) {
             Color bg = new( 0.6f, 0.48f, 0.26f ), fg = new( 0.69f, 0.57f, 0.34f );
             Vector2 d = Cell( x, y, 0.25f, 0.36f, true, out Vector2Int id );
@@ -286,6 +313,69 @@ namespace TroUble.EditorTools {
             float moon = Disc( dd, 0.013f ) * ( 1f - Disc( dd - new Vector2( 0.006f, 0.004f ), 0.011f ) );
             c = Over( c, new Color( 0.9f, 0.88f, 0.75f ), moon );
             return new Px( c, moon * 0.3f );
+        }
+
+        // Your brother's room: navy and red tartan, with a border of sports pennants up near the ceiling.
+        static Px Brother( float x, float y ) {
+            if ( y > 2.02f && y < 2.24f ) {
+                if ( y < 2.03f || y > 2.23f ) { return new Px( new Color( 0.82f, 0.78f, 0.66f ), 0.4f ); }
+                Color b = new( 0.13f, 0.16f, 0.27f );
+                // A string, and pennants hanging from it pointing right, in team colors.
+                float sy = 2.2f - 0.006f * Mathf.Sin( Frac( x / 0.25f ) * Mathf.PI );
+                b = Over( b, new Color( 0.8f, 0.78f, 0.7f ), 1f - Smooth( 0.0008f, 0.0022f, Mathf.Abs( y - sy ) ) );
+                float cx = Frac( x / 0.25f ) * 0.25f;   // 0..0.25 across one pennant slot
+                int id = Mathf.FloorToInt( x / 0.25f ) & 3;
+                Color[] team = { new( 0.72f, 0.16f, 0.14f ), new( 0.86f, 0.7f, 0.2f ), new( 0.2f, 0.45f, 0.3f ), new( 0.85f, 0.83f, 0.78f ) };
+                Color[] trim = { new( 0.86f, 0.83f, 0.76f ), new( 0.15f, 0.2f, 0.4f ), new( 0.86f, 0.83f, 0.76f ), new( 0.62f, 0.14f, 0.13f ) };
+                float px = cx - 0.03f, top = sy - 0.004f, half = 0.042f;
+                float t = px / 0.19f;   // 0 at the wide end, 1 at the point
+                float mid = top - half;
+                float inside = ( t > 0f && t < 1f ) ? 1f - Smooth( half * ( 1f - t ) - 0.0015f, half * ( 1f - t ) + 0.0015f, Mathf.Abs( y - mid ) ) : 0f;
+                float stripe = t > 0f && t < 0.12f ? 1f : 0f;
+                b = Over( b, Color.Lerp( team[id], trim[id], stripe ), inside );
+                // A ball between pennants.
+                float ball = Disc( new Vector2( cx - 0.235f, y - 2.105f ), 0.012f );
+                b = Over( b, new Color( 0.88f, 0.86f, 0.8f ), ball );
+                return new Px( b, inside * 0.4f + ball * 0.5f );
+            }
+            // Tartan: navy ground, wide red bands both ways (darker where they cross), thin green and gold lines.
+            float u = Frac( x / 0.2f ) * 0.2f, v = Frac( y / 0.2f ) * 0.2f;
+            Color c = new( 0.14f, 0.18f, 0.32f );
+            float rx = Band( u, 0.06f, 0.1f, 0.001f ), ry = Band( v, 0.06f, 0.1f, 0.001f );
+            Color red = new( 0.55f, 0.13f, 0.13f );
+            c = Over( c, red, 0.75f * rx );
+            c = Over( c, red, 0.75f * ry );
+            c *= 1f - 0.18f * rx * ry;
+            float gx = Band( u, 0.145f, 0.152f, 0.0006f ), gy = Band( v, 0.145f, 0.152f, 0.0006f );
+            c = Over( c, new Color( 0.2f, 0.4f, 0.28f ), 0.7f * Mathf.Max( gx, gy ) );
+            float yx = Band( u, 0.0f, 0.004f, 0.0006f ), yy = Band( v, 0.0f, 0.004f, 0.0006f );
+            c = Over( c, new Color( 0.82f, 0.66f, 0.25f ), 0.6f * Mathf.Max( yx, yy ) );
+            c *= Weave( x, y );
+            return new Px( c, 0.15f * ( rx + ry ) );
+        }
+
+        // Your closet: the paper the people before you put up (nobody papered over it). Harvest gold with big
+        // avocado and brown flowers, gone dingy and blotched.
+        static Px Closet( float x, float y ) {
+            Color c = new( 0.66f, 0.55f, 0.27f );
+            Vector2 d = Cell( x, y, 0.25f, 0.3f, true, out Vector2Int id );
+            float big = Disc( d, 0.085f, 0.004f );
+            float ring = Disc( d, 0.062f, 0.004f );
+            float eye = Disc( d, 0.026f, 0.003f );
+            c = Over( c, new Color( 0.42f, 0.42f, 0.18f ), big );
+            c = Over( c, new Color( 0.5f, 0.31f, 0.15f ), ring );
+            c = Over( c, new Color( 0.78f, 0.62f, 0.3f ), eye );
+            // Petals: four lobes round each flower.
+            float a = Mathf.Atan2( d.y, d.x ), r = d.magnitude;
+            float petal = ( r > 0.085f && r < 0.115f + 0.02f * Mathf.Cos( a * 4f ) ) ? Mathf.Clamp01( Mathf.Cos( a * 4f ) * 3f ) : 0f;
+            c = Over( c, new Color( 0.56f, 0.38f, 0.17f ), petal );
+            // Small circles between.
+            Vector2 d2 = Cell( x + 0.125f, y + 0.15f, 0.25f, 0.3f, true, out _ );
+            c = Over( c, new Color( 0.46f, 0.43f, 0.2f ), Disc( d2, 0.022f ) * ( 1f - Disc( d2, 0.012f ) ) );
+            // Old blotches (damp, hands, years in the dark).
+            float blot = Mathf.Clamp01( Fbm( x, y, 0.22f, 71, 1f, 0f, 4 ) * 2.4f - 0.35f );
+            c = Color.Lerp( c, c * new Color( 0.78f, 0.7f, 0.55f ), blot * 0.6f );
+            return new Px( c, ( big + petal ) * 0.35f );
         }
 
         // Bathroom: pink square tile to 1.2 m with a maroon bullnose, painted above.
@@ -365,17 +455,6 @@ namespace TroUble.EditorTools {
             float f = Hash( Mathf.FloorToInt( x * 300f ), Mathf.FloorToInt( y * 300f ), 92 );
             if ( f > 0.93f ) { c *= 0.72f; } else if ( f < 0.05f ) { c = Color.Lerp( c, new Color( 0.55f, 0.42f, 0.3f ), 0.4f ); }
             return new Px( c, 0f );
-        }
-
-        static Px Backsplash( float x, float y ) {
-            float tx = Frac( x / 0.15f ), ty = Frac( y / 0.15f );
-            float g = Mathf.Min( Mathf.Min( tx, 1f - tx ), Mathf.Min( ty, 1f - ty ) ) * 0.15f;
-            if ( g < 0.002f ) { return new Px( new Color( 0.55f, 0.52f, 0.46f ), -1f ); }
-            Color c = new Color( 0.85f, 0.8f, 0.68f );
-            Vector2 d = new( tx - 0.5f, ty - 0.5f );
-            float motif = Disc( d, 0.12f, 0.02f ) * ( 1f - Disc( d, 0.08f, 0.02f ) );
-            c = Over( c, new Color( 0.42f, 0.55f, 0.62f ), motif * 0.8f );
-            return new Px( c * ( 0.96f + 0.06f * Hash( Mathf.FloorToInt( x / 0.15f ), Mathf.FloorToInt( y / 0.15f ), 93 ) ), Smooth( 0f, 0.01f, g ) );
         }
 
         static Px WoodGrain( float x, float y ) {
