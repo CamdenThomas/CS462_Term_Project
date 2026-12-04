@@ -15,8 +15,32 @@ namespace TroUble.AI {
     ///
     /// Noticing is the same as before: when the player's misbehaviour catches her eye she stops and turns to look,
     /// and once she is sure (Perception.Spotted) the player is caught. Asleep or away, she sees nothing.
+    ///
+    /// An errand (a Distraction: the router's down, a cup smashed) pulls her off the schedule: she gets up, walks over,
+    /// deals with it, maybe goes and looks in on the kid, then picks the schedule up where it is by now.
     /// </summary>
     public class ParentAI : MonoBehaviour {
+        /// <summary>Something to go and deal with, off the schedule.</summary>
+        public class Errand {
+            /// <summary>Where to stand while fixing it, facing the way it faces.</summary>
+            public Transform Spot;
+            public float WorkTime;
+            /// <summary>Said on getting up. Empty = her DistractionFound bark.</summary>
+            public string FoundLine;
+            /// <summary>Said when it's fixed (optional).</summary>
+            public string FixedLine;
+            /// <summary>Afterwards, go to your door and look in (the same trick twice in a day).</summary>
+            public bool CheckOnYou;
+            /// <summary>Walking pace while on it (angry = faster).</summary>
+            public float Pace = 1f;
+            /// <summary>Got there: starting the fix.</summary>
+            public System.Action Arrived;
+            /// <summary>Fixed. Also called if the errand is cut short (the clock jumped), so nothing stays broken.</summary>
+            public System.Action Done;
+        }
+
+        private enum Leg { Walk, Work, WalkToYou, LookIn }
+
         [SerializeField] private ScheduleData schedule;
         [SerializeField] private DayPlan plan;
 
@@ -99,6 +123,50 @@ namespace TroUble.AI {
 
         private Light[] ownLights = System.Array.Empty<Light>();
         private TVSet watching;
+        private Errand errand;
+        private Leg leg;
+
+        /// <summary>Off the schedule, dealing with something.</summary>
+        public bool OnErrand => errand != null;
+        public Errand CurrentErrand => errand;
+        /// <summary>Home, awake, not mid-call or mid-check, not already busy: someone who can go and see.</summary>
+        public bool Available => hasTime && entries.Count > 0 && !IsHidden && errand == null && !Blocking;
+        /// <summary>The TV she's watching, or null.</summary>
+        public TVSet Watching => watching;
+        /// <summary>For tests: what the errand is doing ("Walk", "Work", "WalkToYou", "LookIn") or "".</summary>
+        public string ErrandLeg => errand == null ? "" : leg.ToString();
+
+        /// <summary>Drop what she's doing and go deal with this. False if she can't right now (asleep, away, busy).</summary>
+        public bool RunErrand( Errand e ) {
+            if ( !Available || e == null || e.Spot == null ) { return false; }
+            errand = e;
+            leg = Leg.Walk;
+            alerted = false;
+            seating = false;
+            // Up off the seat, but the TV stays on: she means to come back to it.
+            if ( IsSitting ) {
+                SetSitting( false );
+                agent.Warp( transform.position, transform.rotation );
+            }
+            if ( speaker != null ) {
+                if ( !string.IsNullOrEmpty( e.FoundLine ) ) { speaker.SayLine( e.FoundLine ); }
+                else { speaker.Say( BarkTrigger.DistractionFound, interrupt: true ); }
+            }
+            agent.SetPace( e.Pace );
+            agent.GoTo( e.Spot.position );
+            pathCheck = 0f;
+            return true;
+        }
+
+        /// <summary>She can see the player right now, and they're within radius of this point (blame).</summary>
+        public bool SeesPlayerNear( Vector3 point, float radius ) {
+            if ( IsHidden || !perception.enabled || player == null || !player.IsSet ) { return false; }
+            Vector3 p = player.Controller.transform.position;
+            return Vector3.Distance( p, point ) <= radius && perception.CanSeePlayer();
+        }
+
+        /// <summary>Say a line out loud (blame, a grumble).</summary>
+        public void SayLine( string line ) { if ( speaker != null && !string.IsNullOrEmpty( line ) ) { speaker.SayLine( line ); } }
 
         private void Awake() {
             ownLights = GetComponentsInChildren<Light>( true );
@@ -135,6 +203,7 @@ namespace TroUble.AI {
             hasTime = true;
             day = time.Day;
             hour = time.Hour;
+            if ( jump ) { EndErrand( false ); }
             if ( jump && entries.Count > 0 ) { Snap( IndexAt( hour ) ); }
         }
 
@@ -155,7 +224,7 @@ namespace TroUble.AI {
             if ( !hasTime || entries.Count == 0 || Time.deltaTime <= 0f ) { return; }
 
             int wanted = IndexAt( hour );
-            if ( wanted != entryIndex && !Blocking ) { Begin( wanted ); }
+            if ( wanted != entryIndex && !Blocking && errand == null ) { Begin( wanted ); }
             if ( IsHidden ) { return; }
 
             UpdateDoors();
@@ -172,8 +241,10 @@ namespace TroUble.AI {
             }
             if ( alerted ) {
                 alerted = false;
-                if ( !arrived && stops.Count > 0 ) { WalkTo( stops[stopIndex] ); }
+                if ( errand != null ) { ResumeErrandWalk(); }
+                else if ( !arrived && stops.Count > 0 ) { WalkTo( stops[stopIndex] ); }
             }
+            if ( errand != null ) { TickErrand(); return; }
 
             if ( stops.Count == 0 ) { return; }
             if ( !arrived ) {
@@ -188,12 +259,14 @@ namespace TroUble.AI {
         private void Begin( int index ) {
             entryIndex = index;
             ScheduleEntry e = Current;
-            GetUp();
+            Resolve( e );
+            // Heading back to the seat in front of the TV she left on (after an errand): leave it on.
+            bool sameTv = e.Activity == ParentActivity.Sit && stops.Count > 0 && stops[0].Tv != null && stops[0].Tv == watching;
+            GetUp( true, sameTv );
             Hide( false, false );
             alerted = false;
             if ( e.Sound != null ) { e.Sound.PlayAt( transform.position ); }
 
-            Resolve( e );
             stopIndex = 0;
             arrived = false;
             done = stops.Count == 0;
@@ -349,10 +422,10 @@ namespace TroUble.AI {
         }
 
         // Standing up puts her back on the NavMesh right beside the seat, and switches off the TV she was watching
-        // (with a click, unless the clock jumped).
-        private void GetUp( bool click = true ) {
+        // (with a click, unless the clock jumped), unless she's keeping it on to come straight back.
+        private void GetUp( bool click = true, bool keepTv = false ) {
             seating = false;
-            WatchTV( null, click );
+            if ( !keepTv ) { WatchTV( null, click ); }
             if ( !IsSitting ) { return; }
             SetSitting( false );
             agent.Warp( transform.position, transform.rotation );
@@ -439,6 +512,66 @@ namespace TroUble.AI {
             Vector2 ab = b2 - a2;
             float t = ab.sqrMagnitude > 0f ? Mathf.Clamp01( Vector2.Dot( p2 - a2, ab ) / ab.sqrMagnitude ) : 0f;
             return Vector2.Distance( p2, a2 + ab * t );
+        }
+
+        // ---- Errands ----
+
+        private void ResumeErrandWalk() {
+            if ( leg == Leg.Walk ) { agent.GoTo( errand.Spot.position ); }
+            else if ( leg == Leg.WalkToYou ) {
+                Waypoint door = Waypoint.Find( "YourDoor" );
+                if ( door != null ) { agent.GoTo( door.ApproachPoint ); }
+            }
+        }
+
+        private void TickErrand() {
+            switch ( leg ) {
+                case Leg.Walk:
+                    if ( !agent.HasArrived ) { return; }
+                    leg = Leg.Work;
+                    timer = errand.WorkTime;
+                    errand.Arrived?.Invoke();
+                    return;
+                case Leg.Work:
+                    agent.Face( errand.Spot.forward, turnSpeed * Time.deltaTime );
+                    timer -= Time.deltaTime;
+                    if ( timer > 0f ) { return; }
+                    Errand e = errand;
+                    e.Done?.Invoke();
+                    e.Done = null;
+                    if ( !string.IsNullOrEmpty( e.FixedLine ) ) { SayLine( e.FixedLine ); }
+                    Waypoint door = e.CheckOnYou ? Waypoint.Find( "YourDoor" ) : null;
+                    if ( door == null ) { EndErrand( true ); return; }
+                    // The same trick twice: now she goes and sees where you are.
+                    if ( speaker != null ) { speaker.Say( BarkTrigger.SameTrickTwice, interrupt: true ); }
+                    leg = Leg.WalkToYou;
+                    agent.GoTo( door.ApproachPoint );
+                    pathCheck = 0f;
+                    return;
+                case Leg.WalkToYou:
+                    if ( !agent.HasArrived ) { return; }
+                    leg = Leg.LookIn;
+                    timer = lingerTime;
+                    CheckRoom();
+                    return;
+                case Leg.LookIn:
+                    Waypoint d = Waypoint.Find( "YourDoor" );
+                    if ( d != null ) { agent.Face( d.transform.forward, turnSpeed * Time.deltaTime ); }
+                    timer -= Time.deltaTime;
+                    if ( timer <= 0f ) { EndErrand( true ); }
+                    return;
+            }
+        }
+
+        // Back to the schedule, wherever it has got to. Cut short (the clock jumped): the thing gets fixed anyway.
+        private void EndErrand( bool resume ) {
+            if ( errand == null ) { return; }
+            Errand e = errand;
+            errand = null;
+            agent.SetPace( 1f );
+            e.Done?.Invoke();
+            e.Done = null;
+            if ( resume && entries.Count > 0 ) { Begin( IndexAt( hour ) ); }
         }
 
         private void OnSpotted( Vector3 where ) {

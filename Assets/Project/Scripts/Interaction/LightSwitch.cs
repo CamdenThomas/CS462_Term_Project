@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using TroUble.Data;
 
@@ -26,6 +27,9 @@ namespace TroUble.Interaction {
         private MaterialPropertyBlock block;
         private bool shownOn;
 
+        /// <summary>The player flipped it (not a parent, not the schedule): the new state.</summary>
+        public event Action<bool> Flipped;
+
         public bool IsOn => lights != null && lights.Length > 0 && lights[0] != null && lights[0].enabled;
         public string Prompt => IsOn ? $"Turn off the {noun}" : $"Turn on the {noun}";
         public float HoldTime => 0f;
@@ -42,7 +46,10 @@ namespace TroUble.Interaction {
 
         public bool CanInteract( IInteractor who ) { return lights != null && lights.Length > 0; }
 
-        public void Interact( IInteractor who ) { SetOn( !IsOn ); }
+        public void Interact( IInteractor who ) {
+            SetOn( !IsOn );
+            Flipped?.Invoke( IsOn );
+        }
 
         /// <summary>Switch it on or off from code (a parent walking in, the schedule). Clicks only if it changes.</summary>
         public void SetOn( bool on, bool click = true ) {

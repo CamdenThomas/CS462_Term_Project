@@ -11,6 +11,7 @@ namespace TroUble.AI {
         [SerializeField] private string npcId;
 
         private NavMeshAgent nav;
+        private float baseSpeed = -1f;
 
         public string NpcId => npcId;
 
@@ -31,6 +32,13 @@ namespace TroUble.AI {
             if ( NavMesh.SamplePosition( target, out NavMeshHit hit, 2.5f, NavMesh.AllAreas ) ) { target = hit.position; }
             nav.isStopped = false;
             nav.SetDestination( target );
+        }
+
+        /// <summary>Walk faster (an angry stomp) or at the usual pace (1).</summary>
+        public void SetPace( float scale ) {
+            if ( nav == null ) { return; }
+            if ( baseSpeed < 0f ) { baseSpeed = nav.speed; }
+            nav.speed = baseSpeed * scale;
         }
 
         /// <summary>Stand still right here. GoTo starts her walking again.</summary>

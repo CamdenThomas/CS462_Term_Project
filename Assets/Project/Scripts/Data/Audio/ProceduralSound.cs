@@ -22,7 +22,10 @@ namespace TroUble.Data {
             TVCartoon,  // loop: a cartoon left on, quicker voices over a little tune
             ToyPiano,   // a few notes of a battery toy running down; each take is a different, shorter run
             Duct,       // crawling into a sheet-metal duct: the metal pops under a knee, a scrape of clothes on it
-            Grate       // a vent cover lifted and set back: a light, tinny rattle
+            Grate,      // a vent cover lifted and set back: a light, tinny rattle
+            Shatter,    // a mug hitting a tile floor: the crack, then bits skittering
+            Beep,       // a router finishing its boot: two short electronic tones
+            Water       // loop: a tap running into a tub
         }
 
         public const int Rate = 44100;
@@ -36,6 +39,7 @@ namespace TroUble.Data {
             Kind.ToyPiano => 6,
             Kind.Duct => 3,
             Kind.Grate => 3,
+            Kind.Shatter => 3,
             Kind.None => 0,
             _ => 1
         };
@@ -60,6 +64,9 @@ namespace TroUble.Data {
                 Kind.TVCartoon => Murmur( 23, true ),
                 Kind.Duct => Duct( take ),
                 Kind.Grate => Grate( take ),
+                Kind.Shatter => Shatter( take ),
+                Kind.Beep => Beep(),
+                Kind.Water => Water(),
                 _ => ToyPiano( take )
             };
             Normalize( data, 0.9f );
@@ -184,8 +191,74 @@ namespace TroUble.Data {
             return d;
         }
 
+        // Ceramic on tile: a sharp broadband crack ringing at a few high modes, then a scatter of small pieces
+        // landing and skittering, each a tiny bright tick, thinning out.
+        private static float[] Shatter( int take ) {
+            var rng = new System.Random( 7000 + take );
+            float len = 1.1f;
+            float[] d = new float[Samples( len )];
+            var ring = new Resonator[4];
+            for ( int k = 0; k < ring.Length; k++ ) { ring[k] = new Resonator( 1800f + 4200f * R( rng ), 180f + 200f * R( rng ) ); }
+            var thud = new Resonator( 140f + 40f * R( rng ), 60f );
+            int bits = 14 + take * 3;
+            float[] at = new float[bits];
+            float[] hz = new float[bits];
+            for ( int k = 0; k < bits; k++ ) {
+                float u = R( rng );
+                at[k] = 0.02f + 0.75f * u * u;     // most pieces land early
+                hz[k] = 2500f + 5000f * R( rng );
+            }
+            var bit = new Resonator( 4000f, 400f );
+            for ( int i = 0; i < d.Length; i++ ) {
+                float t = i / ( float ) Rate;
+                float crack = t < 0.012f ? ( R( rng ) * 2f - 1f ) * ( 1f - t / 0.012f ) : 0f;
+                float tick = 0f;
+                for ( int k = 0; k < bits; k++ ) {
+                    float u = t - at[k];
+                    if ( u >= 0f && u < 0.0015f ) {
+                        bit.Tune( hz[k], 500f );
+                        tick += ( R( rng ) * 2f - 1f ) * ( 0.25f + 0.5f * R( rng ) ) * Mathf.Exp( -at[k] * 2f );
+                    }
+                }
+                float v = crack * 0.8f + thud.Run( crack ) * 3f + bit.Run( tick ) * 2f;
+                for ( int k = 0; k < ring.Length; k++ ) { v += ring[k].Run( crack ) * 0.9f; }
+                d[i] = v;
+            }
+            return d;
+        }
+
+        // Two short square-ish tones, up a fifth, like a cheap box saying it's ready.
+        private static float[] Beep() {
+            float[] d = new float[Samples( 0.42f )];
+            for ( int i = 0; i < d.Length; i++ ) {
+                float t = i / ( float ) Rate;
+                float a = t < 0.12f ? Mathf.Clamp01( t / 0.004f ) * Mathf.Clamp01( ( 0.12f - t ) / 0.01f ) : 0f;
+                float u = t - 0.18f;
+                float b = u > 0f && u < 0.16f ? Mathf.Clamp01( u / 0.004f ) * Mathf.Clamp01( ( 0.16f - u ) / 0.02f ) : 0f;
+                d[i] = 0.5f * a * Square( 1760f, t ) + 0.5f * b * Square( 2637f, t );
+            }
+            LowPass( d, 6000f );
+            return d;
+        }
+
         // ------------------------------------------------------------ loops
         // Tones use whole cycles per loop so the seam is clean; noise gets its tail faded into its head.
+
+        // A tap into a tub: a broad hiss with a gurgling wobble, and a low splash body under it.
+        private static float[] Water() {
+            var rng = new System.Random( 8000 );
+            const float len = 4f;
+            float[] hiss = Noise( rng, len, 1f, 3500f );
+            float[] body = Noise( rng, len, 1f, 300f );
+            float[] d = new float[hiss.Length];
+            for ( int i = 0; i < d.Length; i++ ) {
+                float t = i / ( float ) Rate;
+                // Whole cycles per loop (4 s) so the wobble meets itself at the seam.
+                float gurgle = 0.75f + 0.15f * Mathf.Sin( 2f * Mathf.PI * 3f * t ) + 0.1f * Mathf.Sin( 2f * Mathf.PI * 7.75f * t );
+                d[i] = hiss[i] * 0.55f * gurgle + body[i] * 0.45f;
+            }
+            return d;
+        }
 
         private static float[] FridgeHum() {
             const float len = 4f;
