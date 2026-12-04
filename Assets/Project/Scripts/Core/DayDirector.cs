@@ -15,8 +15,9 @@ namespace TroUble.Core {
     /// Runs the school day, start to end:
     /// wake up in bed → leave by the front door before the bus goes → school (a card) → home after school →
     /// evening and night in the house → lie down and sleep (or pass out at 2 AM) → the day's recap → next morning.
-    /// Owns the GameClock and the cards between parts of the day. Getting caught sends you to your room.
-    /// Tasks, meters and parent schedules plug in later; this only runs the shape of the day.
+    /// Owns the GameClock and the cards between parts of the day, and settles the big jumps in the meters (overnight,
+    /// school). Getting caught costs Suspicion and Family Trust, takes your contraband, adds a chore and sends you to
+    /// your room. Full Suspicion means grounded: the day ends early. Out of energy, you pass out.
     /// </summary>
     public class DayDirector : MonoBehaviour {
         /// <summary>What happened today, for the school card and the recap.</summary>
@@ -31,12 +32,17 @@ namespace TroUble.Core {
             public List<string> TasksMissed = new();
             public bool HadHomework;
             public bool HomeworkDone;
+            public bool Grounded;
+            public bool WentToBedHungry;
         }
 
         [SerializeField] private DayPlan plan;
         [SerializeField] private GameClock clock;
         [SerializeField] private PlayerAnchor player;
         [SerializeField] private TaskBoard taskBoard;
+        [SerializeField] private PlayerStats stats;
+        [Tooltip( "The extra chore for getting caught (Fold the laundry)." )]
+        [SerializeField] private TaskData choreWhenCaught;
         [SerializeField] private InputReader input;
 
         [Header( "Places" )]
@@ -116,7 +122,9 @@ namespace TroUble.Core {
             yield return Card( plan.DayName( day ).ToUpper(), MorningText(), () => {
                 hands.StandUp();
                 ClearOvernightItems();
+                RestockContraband();
                 bed.PutIn( hands );
+                if ( yesterday != null ) { stats.NewMorning( SleepHours( yesterday ), yesterday.Grounded ); }
             } );
             clock.Run();
 
@@ -133,17 +141,34 @@ namespace TroUble.Core {
             yield return Card( "SCHOOL", SchoolText(), () => {
                 hands.StandUp();
                 body.PlaceAt( homeSpawn );
+                if ( today.MissedBus ) { stats.Add( MeterType.Suspicion, plan.MissedBusSuspicion ); }
+                stats.BackFromSchool( plan.HomeHour - clock.Hour );
                 clock.Set( day, plan.HomeHour );
             } );
             clock.Run();
 
-            // ---- After school, evening, night: until you sleep or pass out ----
-            while ( !wantsSleep && clock.Hour < plan.PassOutHour ) { yield return null; }
+            // ---- After school, evening, night: until you sleep, pass out, or get grounded ----
+            // (A catch in progress finishes its card first, even if it is the one that maxed Suspicion.)
+            while ( handlingCatch || ( !wantsSleep && clock.Hour < plan.PassOutHour && !stats.Exhausted && !stats.Grounded ) ) {
+                hands.BreakingCurfew = clock.Hour >= plan.LightsOutHour && !InYourRoom();
+                yield return null;
+            }
+            hands.BreakingCurfew = false;
             clock.Stop();
             today.SleepHour = clock.Hour;
-            today.PassedOut = !wantsSleep;
+
+            if ( !wantsSleep && stats.Grounded ) {
+                today.Grounded = true;
+                stats.AddTrait( TraitType.FamilyTrust, -2 );
+                yield return Card( "GROUNDED", GroundedText(), () => {
+                    hands.StandUp();
+                    body.PlaceAt( bed.GetUpPoint );
+                } );
+            }
+            today.PassedOut = !wantsSleep && !today.Grounded;
             LogTasks();
-            today.AsleepInRoom = yourRoom.Contains( body.transform.position );
+            today.AsleepInRoom = InYourRoom();
+            today.WentToBedHungry = stats.Hunger < 25f;
 
             // ---- Recap ----
             yield return Card( $"{plan.DayName( day ).ToUpper()} IS OVER", RecapText( day ), null );
@@ -161,8 +186,9 @@ namespace TroUble.Core {
         private void OnCardClosed() { cardOpen = false; }
         private void OnSleepRequested() { wantsSleep = true; }
         private void OnLeftHouse() { leftForSchool = true; }
+        private bool InYourRoom() { return yourRoom.Contains( body.transform.position ); }
 
-        // ---- Getting caught (for now: sent to your room, contraband goes back) ----
+        // ---- Getting caught: Suspicion and trust down, contraband goes back, one more chore, off to your room ----
 
         private void OnCaught( CatchReport report ) {
             if ( handlingCatch || today == null || cardOpen ) { return; }
@@ -172,14 +198,26 @@ namespace TroUble.Core {
         private IEnumerator Caught() {
             handlingCatch = true;
             today.TimesCaught++;
+            bool afterLightsOut = hands.BreakingCurfew;
             List<string> taken = new();
             foreach ( ItemData item in pockets.Items ) {
                 if ( item.IsContraband ) { taken.Add( item.DisplayName.ToLower() ); }
             }
-            string text = taken.Count > 0
-                ? $"Mom takes the {string.Join( " and the ", taken )} back and sends you to your room."
-                : "Mom sends you to your room.";
-            yield return Card( "CAUGHT", text, () => {
+
+            stats.Add( MeterType.Suspicion, plan.CaughtSuspicion );
+            stats.AddTrait( TraitType.FamilyTrust, -1 );
+            bool choreToday = choreWhenCaught != null && taskBoard.AddExtraChore( choreWhenCaught );
+
+            StringBuilder text = new();
+            if ( taken.Count > 0 ) { text.Append( $"Mom takes the {string.Join( " and the ", taken )} back and sends you to your room." ); }
+            else if ( afterLightsOut ) { text.Append( "It's way past lights out. Mom marches you back to your room." ); }
+            else { text.Append( "Mom sends you to your room." ); }
+            if ( choreWhenCaught != null ) {
+                string chore = choreWhenCaught.DisplayName.ToLower();
+                text.Append( choreToday ? $"\n\nAnd now you have to {chore} too." : $"\n\nAnd tomorrow you have to {chore} too." );
+            }
+
+            yield return Card( "CAUGHT", text.ToString(), () => {
                 Confiscate();
                 hands.StandUp();
                 body.PlaceAt( bed.GetUpPoint );
@@ -206,7 +244,10 @@ namespace TroUble.Core {
             taskBoard.EndDay();
             foreach ( TaskStatus status in taskBoard.Statuses ) {
                 string name = status.Task.DisplayName.ToLower();
-                if ( status.Done ) { today.TasksDone.Add( name ); }
+                if ( status.Done ) {
+                    today.TasksDone.Add( name );
+                    stats.AddTraits( status.Task.Rewards );
+                }
                 else { today.TasksMissed.Add( name ); }
                 if ( status.Task.Kind == TaskKind.Homework ) {
                     today.HadHomework = true;
@@ -220,6 +261,18 @@ namespace TroUble.Core {
             List<ItemData> carried = new( pockets.Items );
             foreach ( ItemData item in carried ) {
                 if ( item.ClearsOvernight ) { pockets.Remove( item ); }
+            }
+        }
+
+        // The cookie jar is full again in the morning, unless that cookie is in your pocket or your stash.
+        private void RestockContraband() {
+            Stash[] stashes = FindObjectsByType<Stash>( FindObjectsSortMode.None );
+            foreach ( ItemPickup pickup in FindObjectsByType<ItemPickup>( FindObjectsInactive.Include, FindObjectsSortMode.None ) ) {
+                ItemData item = pickup.Item;
+                if ( pickup.gameObject.activeSelf || item == null || !item.IsContraband || pockets.Has( item ) ) { continue; }
+                bool stashed = false;
+                foreach ( Stash stash in stashes ) { stashed |= stash.Has( item ); }
+                if ( !stashed ) { pickup.Restore(); }
             }
         }
 
@@ -250,9 +303,16 @@ namespace TroUble.Core {
             return sb.ToString();
         }
 
+        private string GroundedText() {
+            return "That's it. Mom has had enough of you for one day.\n\n"
+                + "You're grounded. Straight to bed, right now.";
+        }
+
         private string RecapText( int day ) {
             StringBuilder sb = new();
-            if ( today.PassedOut ) {
+            if ( today.Grounded ) {
+                sb.AppendLine( $"Grounded. Sent to bed at {ClockTime.Format( today.SleepHour )}." );
+            } else if ( today.PassedOut ) {
                 sb.AppendLine( today.AsleepInRoom
                     ? $"You passed out on your bedroom floor at {ClockTime.Format( today.SleepHour )}."
                     : $"You passed out somewhere that is not your bed at {ClockTime.Format( today.SleepHour )}. Someone carried you upstairs." );
@@ -263,6 +323,7 @@ namespace TroUble.Core {
             if ( today.TasksDone.Count > 0 ) { sb.AppendLine( "Done: " + string.Join( ", ", today.TasksDone ) + "." ); }
             if ( today.TasksMissed.Count > 0 ) { sb.AppendLine( "Missed: " + string.Join( ", ", today.TasksMissed ) + "." ); }
             if ( today.TimesCaught > 0 ) { sb.AppendLine( today.TimesCaught == 1 ? "Caught once." : $"Caught {today.TimesCaught} times." ); }
+            if ( today.WentToBedHungry ) { sb.AppendLine( "You went to bed hungry." ); }
             sb.AppendLine();
             sb.Append( $"Tomorrow is {plan.DayName( day + 1 )}." );
             return sb.ToString();

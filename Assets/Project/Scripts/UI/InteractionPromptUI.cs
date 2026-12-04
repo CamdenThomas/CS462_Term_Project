@@ -66,9 +66,15 @@ namespace TroUble.UI {
             dot.color = on ? focusDotColor : idleDotColor;
             if ( !on ) { return; }
 
-            string key = current.Input == PromptInput.Crouch ? input.CrouchKeyLabel : input.UseKeyLabel;
             string hold = current.HoldTime > 0f ? "Hold " : string.Empty;
-            label.text = $"{hold}{key}: {current.Prompt}";
+            label.text = $"{hold}{KeyFor( current.Input )}: {current.Prompt}";
+            if ( !string.IsNullOrEmpty( current.AltPrompt ) ) {
+                label.text += $"\n<size=80%>{KeyFor( current.AltInput )}: {current.AltPrompt}</size>";
+            }
+        }
+
+        private string KeyFor( PromptInput which ) {
+            return which == PromptInput.Crouch ? input.CrouchKeyLabel : input.UseKeyLabel;
         }
 
         private void OnProgress( float progress ) {

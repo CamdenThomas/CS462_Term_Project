@@ -17,4 +17,4 @@ MonoBehaviour:
   <Icon>k__BackingField: {fileID: 0}
   <IsContraband>k__BackingField: 1
   <HungerRelief>k__BackingField: 20
-  <BoredomRelief>k__BackingField: 0
+  <BoredomRelief>k__BackingField: 25

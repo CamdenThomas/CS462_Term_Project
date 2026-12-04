@@ -165,8 +165,8 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 129
   playerDetected: {fileID: 11400000, guid: 73f728851c0b148c5a2a3dac7d903c05, type: 2}
-  nearSpotTime: 0.5
-  farSpotTime: 2.5
+  nearSpotTime: 1
+  farSpotTime: 3.5
   forgetTime: 3
   watchedHideWindow: 0.5
 --- !u!114 &4718250339125736001

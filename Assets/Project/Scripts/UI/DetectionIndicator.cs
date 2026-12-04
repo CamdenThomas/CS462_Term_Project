@@ -9,7 +9,8 @@ namespace TroUble.UI {
     /// <summary>
     /// The "is someone noticing me" marker. A "?" that fills while a watcher is getting suspicious, and a "!" once
     /// the player is spotted. Once the HUD (GameUI scene) has loaded, the marker moves inside its Suspicion eye so the
-    /// two read as one indicator, and the same awareness fills the eye.
+    /// two read as one indicator: the eye fills with the day's Suspicion (HUDMeters), the marker with how close
+    /// someone is to catching you right now.
     /// </summary>
     public class DetectionIndicator : MonoBehaviour {
         [SerializeField] private DetectionChannel playerDetected;
@@ -60,7 +61,6 @@ namespace TroUble.UI {
                 if ( pair.Key != null && pair.Value.Awareness > e.Awareness ) { e = pair.Value; }
             }
 
-            if ( HUD.Instance != null ) { HUD.Instance.SetSuspicion( e.Level == DetectionLevel.None ? 0f : e.Awareness * 100f ); }
             indicatorRoot.SetActive( e.Level != DetectionLevel.None );
             if ( e.Level == DetectionLevel.None ) { return; }
 

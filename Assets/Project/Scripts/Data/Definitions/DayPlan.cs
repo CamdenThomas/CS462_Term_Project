@@ -33,6 +33,33 @@ namespace TroUble.Data {
         [field: Tooltip( "Less sleep than this and school goes badly." )]
         [field: SerializeField] public float TiredBelowHours { get; private set; } = 7.5f;
 
+        [field: Header( "Meters (0 to 100; Hunger, Energy and Fun are full = good)" )]
+        [field: Tooltip( "Hunger drained per in-game hour, school included." )]
+        [field: SerializeField] public float HungerPerHour { get; private set; } = 6f;
+        [field: SerializeField] public float EnergyPerHour { get; private set; } = 3f;
+        [field: Tooltip( "How fast the Boredom bar empties while nothing fun happens." )]
+        [field: SerializeField] public float FunPerHour { get; private set; } = 5f;
+        [field: SerializeField] public float SuspicionDecayPerHour { get; private set; } = 5f;
+        [field: Tooltip( "School lunch, added when you get home." )]
+        [field: SerializeField] public float SchoolLunch { get; private set; } = 35f;
+        [field: Tooltip( "Fun after a day at school (recess, friends)." )]
+        [field: SerializeField] public float AfterSchoolFun { get; private set; } = 60f;
+        [field: Tooltip( "Hunger lost overnight." )]
+        [field: SerializeField] public float OvernightHunger { get; private set; } = 25f;
+        [field: Tooltip( "Energy in the morning for each hour slept (9 hours = 99)." )]
+        [field: SerializeField] public float EnergyPerSleepHour { get; private set; } = 11f;
+        [field: SerializeField] public float MorningFun { get; private set; } = 70f;
+        [field: Tooltip( "Share of yesterday's Suspicion still there in the morning." )]
+        [field: SerializeField, Range( 0f, 1f )] public float SuspicionKeptOvernight { get; private set; } = 0.5f;
+        [field: Tooltip( "Suspicion the morning after being grounded." )]
+        [field: SerializeField] public float SuspicionAfterGrounded { get; private set; } = 40f;
+
+        [field: Header( "Suspicion" )]
+        [field: Tooltip( "Per second, while a parent is noticing you (\"?\"), times how sure they are." )]
+        [field: SerializeField] public float WatchedSuspicionPerSecond { get; private set; } = 4f;
+        [field: SerializeField] public float CaughtSuspicion { get; private set; } = 30f;
+        [field: SerializeField] public float MissedBusSuspicion { get; private set; } = 10f;
+
         [field: Header( "Clock speed: real minutes per in-game hour" )]
         [field: SerializeField] public float MorningMinutesPerHour { get; private set; } = 1.6f;
         [field: SerializeField] public float AfternoonMinutesPerHour { get; private set; } = 2f;

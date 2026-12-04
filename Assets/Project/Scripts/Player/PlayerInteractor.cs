@@ -8,7 +8,8 @@ namespace TroUble.Player {
     /// <summary>
     /// Finds what the player is looking at. Use (click) works things: doors, cabinets, pickups, switches.
     /// Crouch works hiding spots, but only a fresh crouch press made while looking at the spot, so walking
-    /// past a vent while already crouched never pulls you in. Talks to the UI only through channels.
+    /// past a vent while already crouched never pulls you in. Carrying food with nothing usable in front of you
+    /// (or tucked away in a hiding spot), holding Use eats it. Talks to the UI only through channels.
     /// </summary>
     public class PlayerInteractor : MonoBehaviour, IInteractor {
         private enum HoldKind { None, Use, Hide }
@@ -22,6 +23,11 @@ namespace TroUble.Player {
         [SerializeField] private FocusChannel focusChanged;
         [SerializeField] private FloatChannel interactProgress;
 
+        [Header( "Eating what you carry" )]
+        [SerializeField] private float eatTime = 1.5f;
+        [SerializeField] private SfxCue eatSound;
+        [SerializeField] private ItemChannel itemEaten;
+
         [Header( "Squeezing into a hiding spot" )]
         [Tooltip( "Crouching drops the eyes, which can slide the view off a low vent. Mid-squeeze the spot stays "
             + "picked while it is this much past reach..." )]
@@ -29,17 +35,24 @@ namespace TroUble.Player {
         [Tooltip( "...and within this many degrees of where the player is looking." )]
         [SerializeField] private float squeezeAngle = 40f;
 
+        [Header( "Holding Use" )]
+        [Tooltip( "A held Use survives the view slipping off its target this long (a frame hitch, someone walking "
+            + "through the line of sight). Looking away for longer cancels it." )]
+        [SerializeField] private float useSlip = 0.15f;
+
         private IInteractable focused;      // something to use
         private IHideSpot focusedSpot;      // somewhere to hide
         private IHideSpot hideSpot;         // where the player is hidden right now
         private bool lookingAtOffLimits;
         private HoldKind holding;
         private float holdTimer;
+        private float slipTimer;
         private Vector3 lastHitPoint;
         private Vector3 squeezePoint;
         private IInteractable restingOn;    // the bed the player is lying in
         private string raisedPrompt;
         private readonly System.Collections.Generic.List<IInteractable> candidates = new();
+        private EatAction eat;
 
         public Transform Transform => transform;
         public IItemHolder Items => inventory;
@@ -48,10 +61,16 @@ namespace TroUble.Player {
 
         /// <summary>
         /// True while the player is doing something a parent would mind: looking at something off limits from
-        /// within reach, or carrying contraband. Just being around the house is fine.
+        /// within reach, carrying contraband, or being out of their room after lights out. Just being around the
+        /// house is fine.
         /// </summary>
-        public bool IsMisbehaving => lookingAtOffLimits || inventory.FirstContraband() != null;
+        public bool IsMisbehaving => lookingAtOffLimits || inventory.FirstContraband() != null || BreakingCurfew;
+
+        /// <summary>Set by the day: past lights out and not in your room.</summary>
+        public bool BreakingCurfew { get; set; }
         public IInteractable Focused => focused;
+
+        private void Awake() { eat = new EatAction( this ); }
 
         private void OnEnable() {
             input.InteractStarted += OnUsePressed;
@@ -74,6 +93,15 @@ namespace TroUble.Player {
                 use = null;
                 spot = focusedSpot;
             }
+            if ( holding == HoldKind.Use && use != focused ) {
+                if ( slipTimer < useSlip ) {
+                    use = focused;
+                    spot = focusedSpot;
+                }
+                slipTimer += Time.deltaTime;
+            } else {
+                slipTimer = 0f;
+            }
             SetFocus( use, spot, false );
             // The same thing can change what it offers ("Get up" becomes "Sleep" at bedtime); keep the prompt honest.
             if ( focused != null && focused.Prompt != raisedPrompt ) { RaiseFocus(); }
@@ -85,13 +113,20 @@ namespace TroUble.Player {
             spot = null;
             lookingAtOffLimits = false;
 
-            // Tucked away, the only thing in reach is the way out, wherever the player is looking.
-            if ( IsHidden ) { spot = hideSpot; return; }
+            // Tucked away, the only things in reach are the way out and whatever snack came along.
+            if ( IsHidden ) {
+                spot = hideSpot;
+                use = EatIfCarryingFood();
+                return;
+            }
             // Lying in bed, the bed is all there is.
             if ( IsLyingDown ) { use = restingOn; return; }
 
             Transform eye = cam.transform;
-            if ( !Physics.Raycast( eye.position, eye.forward, out RaycastHit hit, reach, mask ) ) { return; }
+            if ( !Physics.Raycast( eye.position, eye.forward, out RaycastHit hit, reach, mask ) ) {
+                use = EatIfCarryingFood();
+                return;
+            }
             lastHitPoint = hit.point;
 
             // Off-limits places count even where there is nothing to use, like the inside of a cabinet.
@@ -104,7 +139,37 @@ namespace TroUble.Player {
                 return;
             }
 
-            use = BestUsable( hit.collider );
+            use = BestUsable( hit.collider ) ?? EatIfCarryingFood();
+        }
+
+        // Anything with something to eat in the pockets can be eaten where you stand.
+        private IInteractable EatIfCarryingFood() {
+            foreach ( ItemData item in inventory.Items ) {
+                if ( item.HungerRelief > 0f || item.BoredomRelief > 0f ) {
+                    eat.Food = item;
+                    return eat;
+                }
+            }
+            return null;
+        }
+
+        private void Eat( ItemData food ) {
+            if ( !inventory.Remove( food ) ) { return; }
+            if ( eatSound != null ) { eatSound.PlayAt( transform.position ); }
+            itemEaten.Raise( food );
+        }
+
+        /// <summary>"Hold Click: Eat Cookie". Not a thing in the world, so it lives here.</summary>
+        private sealed class EatAction : IInteractable {
+            private readonly PlayerInteractor owner;
+            public ItemData Food;
+
+            public EatAction( PlayerInteractor owner ) { this.owner = owner; }
+
+            public string Prompt => Food != null ? $"Eat {Food.DisplayName}" : string.Empty;
+            public float HoldTime => owner.eatTime;
+            public bool CanInteract( IInteractor who ) { return Food != null && owner.inventory.Has( Food ); }
+            public void Interact( IInteractor who ) { owner.Eat( Food ); }
         }
 
         // An object can carry more than one interactable (the bed: lie down, or make it). Of the ones usable now,
@@ -136,7 +201,15 @@ namespace TroUble.Player {
         private void RaiseFocus() {
             FocusInfo info = new FocusInfo();
             raisedPrompt = focused != null ? focused.Prompt : null;
-            if ( IsHidden && hideSpot != null ) {
+            if ( IsHidden && hideSpot != null && focused != null ) {
+                // Hidden with a snack: eating is the click, climbing out moves to crouch only.
+                info.HasFocus = true;
+                info.Prompt = focused.Prompt;
+                info.HoldTime = focused.HoldTime;
+                info.Input = PromptInput.Use;
+                info.AltPrompt = hideSpot.ExitPrompt;
+                info.AltInput = PromptInput.Crouch;
+            } else if ( IsHidden && hideSpot != null ) {
                 info.HasFocus = true;
                 info.Prompt = hideSpot.ExitPrompt;
                 info.Input = PromptInput.Crouch;
@@ -154,9 +227,10 @@ namespace TroUble.Player {
             focusChanged.Raise( info );
         }
 
-        // Use pressed. Hidden, it climbs out. Instant things happen now; timed things start filling the ring.
+        // Use pressed. Hidden, it climbs out (or eats, with a snack). Instant things happen now; timed things start
+        // filling the ring.
         private void OnUsePressed() {
-            if ( IsHidden ) { ExitHide(); return; }
+            if ( IsHidden && focused == null ) { ExitHide(); return; }
             if ( focused == null ) { return; }
             if ( focused.HoldTime <= 0f ) { Use( focused ); return; }
             StartHold( HoldKind.Use );

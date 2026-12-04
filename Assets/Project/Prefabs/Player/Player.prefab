@@ -123,6 +123,11 @@ MonoBehaviour:
     m_Bits: 129
   focusChanged: {fileID: 11400000, guid: 1337cd280d5b34ea2a55b5a6f08cdb5d, type: 2}
   interactProgress: {fileID: 11400000, guid: ee1896c654c844422be60b195e4f33a6, type: 2}
+  eatTime: 1.5
+  eatSound: {fileID: 0}
+  itemEaten: {fileID: 11400000, guid: 951c4112e7d3c43cf910468b1585cca1, type: 2}
+  squeezeSlack: 0.5
+  squeezeAngle: 40
 --- !u!114 &1728747960874959223
 MonoBehaviour:
   m_ObjectHideFlags: 0
