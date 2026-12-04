@@ -81,6 +81,7 @@ namespace TroUble.Audio {
             mouth.minDistance = 1f;
             mouth.maxDistance = 14f;
             mouth.dopplerLevel = 0f;
+            SoundOcclusion.Attach( mouth );   // a voice through a door is muffled
             if ( voice != null ) { mouth.outputAudioMixerGroup = voice.MixerGroup; }
         }
 

@@ -98,6 +98,7 @@ namespace TroUble.AI {
         private static void ResetStatics() { doors.Clear(); doorCenters.Clear(); }
 
         private Light[] ownLights = System.Array.Empty<Light>();
+        private TVSet watching;
 
         private void Awake() {
             ownLights = GetComponentsInChildren<Light>( true );
@@ -204,7 +205,7 @@ namespace TroUble.AI {
             entryIndex = index;
             ScheduleEntry e = Current;
             ReplayLights();
-            GetUp();
+            GetUp( false );
             Hide( false, false );
             alerted = false;
             openedByMe.Clear();
@@ -221,6 +222,7 @@ namespace TroUble.AI {
                     agent.Release();
                     transform.SetPositionAndRotation( w.transform.position, w.transform.rotation );
                     SetSitting( true );
+                    WatchTV( w.Tv, false );
                     break;
                 case ParentActivity.Sleep:
                 case ParentActivity.Away:
@@ -266,6 +268,7 @@ namespace TroUble.AI {
                     seatT = 0f;
                     seating = true;
                     SetSitting( true );
+                    WatchTV( w.Tv, true );
                     done = true;
                     break;
                 case ParentActivity.Sleep:
@@ -345,12 +348,21 @@ namespace TroUble.AI {
             }
         }
 
-        // Standing up puts her back on the NavMesh right beside the seat.
-        private void GetUp() {
+        // Standing up puts her back on the NavMesh right beside the seat, and switches off the TV she was watching
+        // (with a click, unless the clock jumped).
+        private void GetUp( bool click = true ) {
             seating = false;
+            WatchTV( null, click );
             if ( !IsSitting ) { return; }
             SetSitting( false );
             agent.Warp( transform.position, transform.rotation );
+        }
+
+        private void WatchTV( TVSet tv, bool click ) {
+            if ( tv == watching ) { return; }
+            if ( watching != null ) { watching.Watch( this, false, click ); }
+            watching = tv;
+            if ( tv != null ) { tv.Watch( this, true, click ); }
         }
 
         private void Hide( bool hidden, bool lump ) {

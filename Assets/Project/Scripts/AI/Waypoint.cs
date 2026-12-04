@@ -6,7 +6,8 @@ namespace TroUble.AI {
     /// <summary>
     /// A named spot in the house that parent schedules point at ("Mom_Stove", "Couch_Dad", "YourDoor"). The arrow
     /// is the way she faces when she gets there; for a seat, this is where the hips go. A waypoint can own the room
-    /// light, for schedule entries that switch it on or off on arrival.
+    /// light, for schedule entries that switch it on or off on arrival. A seat can face a TV: sitting there turns it on,
+    /// getting up turns it off.
     /// </summary>
     public class Waypoint : MonoBehaviour {
         private static readonly Dictionary<string, Waypoint> all = new();
@@ -17,9 +18,12 @@ namespace TroUble.AI {
         [SerializeField] private LightSwitch roomLight;
         [Tooltip( "Optional, for seats: where she walks to before sitting down (in front of the couch, not behind it)." )]
         [SerializeField] private Transform approach;
+        [Tooltip( "Optional, for seats: the TV that's on while someone sits here." )]
+        [SerializeField] private TVSet tv;
 
         public string Id => string.IsNullOrEmpty( id ) ? name : id;
         public LightSwitch RoomLight => roomLight;
+        public TVSet Tv => tv;
         public Vector3 ApproachPoint => approach != null ? approach.position : transform.position;
 
         [RuntimeInitializeOnLoadMethod( RuntimeInitializeLoadType.SubsystemRegistration )]

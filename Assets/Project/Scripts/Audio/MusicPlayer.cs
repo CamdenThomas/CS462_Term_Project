@@ -9,7 +9,8 @@ using TroUble.Player;
 namespace TroUble.Audio {
     /// <summary>
     /// Adaptive music. Menu theme in the main menu; in gameplay the stage's Calm, Tension and Chase loops play in sync,
-    /// and Tension and Chase fade in as a parent gets close, suspicious, or spots the player.
+    /// and Tension and Chase fade in as a parent gets close, suspicious, or spots the player. The Calm loop is silent in
+    /// the house by default (Calm In Gameplay): normal play is the house's own sounds, and music only means trouble.
     /// Spawns itself from Resources/MusicPlayer on Play, so it is not placed in any scene. See AUDIO.md.
     /// </summary>
     public class MusicPlayer : MonoBehaviour {
@@ -19,6 +20,8 @@ namespace TroUble.Audio {
         [SerializeField] private AudioMixerGroup output;
         [SerializeField, Range( 0f, 1f )] private float volume = 0.7f;
         [SerializeField] private string menuScene = "MainMenu";
+        [Tooltip( "How loud the Calm loop plays in the house, against the menu and report card. 0 = no music until a parent gets close." )]
+        [SerializeField, Range( 0f, 1f )] private float calmInGameplay = 0f;
 
         [Header( "Loops" )]
         [SerializeField] private AudioClip menu;
@@ -86,6 +89,7 @@ namespace TroUble.Audio {
             source.playOnAwake = false;
             source.loop = loop;
             source.spatialBlend = 0f;
+            source.reverbZoneMix = 0f;   // the music isn't in the room
             return source;
         }
 
@@ -213,7 +217,8 @@ namespace TroUble.Audio {
             float t01 = Mathf.SmoothStep( 0f, 1f, Mathf.InverseLerp( 0.1f, 0.65f, tension ) );
             float duck = now < duckUntil ? 0.15f : 1f;
             float master = volume * fade * duck;
-            loops[0].volume = master * ( 1f - 0.2f * t01 - 0.35f * chase );
+            float calm = gameplay ? calmInGameplay : 1f;
+            loops[0].volume = master * calm * ( 1f - 0.2f * t01 - 0.35f * chase );
             loops[1].volume = master * t01 * ( 1f - 0.35f * chase );
             loops[2].volume = master * chase;
 
