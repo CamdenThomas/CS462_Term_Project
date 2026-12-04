@@ -2,7 +2,9 @@ using System.Collections.Generic;
 using UnityEngine;
 
 namespace TroUble.Data {
-    /// <summary>One NPC's daily routine for one stage.</summary>
+    /// <summary>
+    /// One parent's daily routine for one stage: a list of entries by hour (walk here, do this). ParentAI follows it.
+    /// </summary>
     [CreateAssetMenu( menuName = "TroUble/Data/Schedule" )]
     public class ScheduleData : ScriptableObject {
         [field: SerializeField] public string NpcId { get; private set; }

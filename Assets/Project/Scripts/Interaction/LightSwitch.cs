@@ -31,7 +31,7 @@ namespace TroUble.Interaction {
         public float HoldTime => 0f;
 
         private void Awake() {
-            block = new MaterialPropertyBlock();
+            block ??= new MaterialPropertyBlock();
             Apply( IsOn );
         }
 
@@ -42,12 +42,17 @@ namespace TroUble.Interaction {
 
         public bool CanInteract( IInteractor who ) { return lights != null && lights.Length > 0; }
 
-        public void Interact( IInteractor who ) {
-            Apply( !IsOn );
-            if ( clickSound != null ) { clickSound.PlayAt( transform.position ); }
+        public void Interact( IInteractor who ) { SetOn( !IsOn ); }
+
+        /// <summary>Switch it on or off from code (a parent walking in, the schedule). Clicks only if it changes.</summary>
+        public void SetOn( bool on, bool click = true ) {
+            if ( on == IsOn && on == shownOn ) { return; }
+            Apply( on );
+            if ( click && clickSound != null ) { clickSound.PlayAt( transform.position ); }
         }
 
         private void Apply( bool on ) {
+            block ??= new MaterialPropertyBlock();
             shownOn = on;
             // Drivers first: FlickerLight restores its glow when disabled, and the fixture setting below must win.
             foreach ( Behaviour driver in drivers ) { if ( driver != null ) { driver.enabled = on; } }

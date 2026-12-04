@@ -1,0 +1,121 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3c4e7d798754c79a9a7dfdf57022ff, type: 3}
+  m_Name: Schedule_Mom_Childhood
+  m_EditorClassIdentifier: TroUble.Data::TroUble.Data.ScheduleData
+  <NpcId>k__BackingField: Mom
+  <Entries>k__BackingField:
+  - StartHour: 6.5
+    WaypointId: Mom_Stove
+    Activity: 0
+    Light: 0
+    Speak: 0
+    Bark: 0
+    Sound: {fileID: 0}
+  - StartHour: 7
+    WaypointId: Mom_Sink
+    Activity: 0
+    Light: 0
+    Speak: 0
+    Bark: 0
+    Sound: {fileID: 0}
+  - StartHour: 15.5
+    WaypointId: Mom_Sink,Mom_Dining,Mom_Laundry,Mom_LivingRoom
+    Activity: 2
+    Light: 0
+    Speak: 0
+    Bark: 0
+    Sound: {fileID: 0}
+  - StartHour: 17.5
+    WaypointId: Mom_Stove
+    Activity: 0
+    Light: 0
+    Speak: 0
+    Bark: 0
+    Sound: {fileID: 0}
+  - StartHour: 17.9
+    WaypointId: Mom_Stove
+    Activity: 0
+    Light: 0
+    Speak: 1
+    Bark: 22
+    Sound: {fileID: 0}
+  - StartHour: 18
+    WaypointId: Dining_Mom
+    Activity: 1
+    Light: 0
+    Speak: 0
+    Bark: 0
+    Sound: {fileID: 0}
+  - StartHour: 18.75
+    WaypointId: Mom_Sink
+    Activity: 0
+    Light: 0
+    Speak: 0
+    Bark: 0
+    Sound: {fileID: 0}
+  - StartHour: 19.25
+    WaypointId: Mom_Sink,Mom_Dining,Mom_Laundry,Mom_LivingRoom
+    Activity: 2
+    Light: 0
+    Speak: 0
+    Bark: 0
+    Sound: {fileID: 0}
+  - StartHour: 20
+    WaypointId: Couch_Mom
+    Activity: 1
+    Light: 0
+    Speak: 0
+    Bark: 0
+    Sound: {fileID: 0}
+  - StartHour: 21
+    WaypointId: Stairs_Bottom
+    Activity: 5
+    Light: 0
+    Speak: 1
+    Bark: 23
+    Sound: {fileID: 0}
+  - StartHour: 21.5
+    WaypointId: YourDoor
+    Activity: 6
+    Light: 0
+    Speak: 0
+    Bark: 0
+    Sound: {fileID: 0}
+  - StartHour: 21.6
+    WaypointId: Parents_Room
+    Activity: 0
+    Light: 1
+    Speak: 0
+    Bark: 0
+    Sound: {fileID: 0}
+  - StartHour: 22.5
+    WaypointId: Bed_Mom
+    Activity: 3
+    Light: 2
+    Speak: 0
+    Bark: 0
+    Sound: {fileID: 0}
+  - StartHour: 24.5
+    WaypointId: Mom_Sink
+    Activity: 0
+    Light: 0
+    Speak: 0
+    Bark: 0
+    Sound: {fileID: 0}
+  - StartHour: 24.9
+    WaypointId: Bed_Mom
+    Activity: 3
+    Light: 0
+    Speak: 0
+    Bark: 0
+    Sound: {fileID: 0}

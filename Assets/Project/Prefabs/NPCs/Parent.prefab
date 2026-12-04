@@ -138,13 +138,35 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2c9b812d2e5774e6b8bfb261a391ba0e, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: TroUble.AI::TroUble.AI.DemoPatrol
+  m_EditorClassIdentifier: TroUble.AI::TroUble.AI.ParentAI
+  schedule: {fileID: 0}
+  plan: {fileID: 11400000, guid: e7e8223c8ffbe42418a01a79758076b9, type: 2}
   agent: {fileID: 2967229565441873085}
-  stops: []
+  body: {fileID: 329951056090740649}
+  speaker: {fileID: 4718250339125736001}
+  footsteps: {fileID: 5926113744809127302}
+  visual: {fileID: 2835200273897609482}
+  bodyCollider: {fileID: 2481111118145416863}
+  eye: {fileID: 862323501894905315}
+  standEyeHeight: 1.62
+  sitEyeHeight: 1.15
+  sleepingLump: {fileID: 0}
   turnSpeed: 240
+  patrolWait: 5
+  sitTime: 0.6
+  doorReach: 1.1
+  doorRelease: 1.8
+  warpAfterHours: 0.17
   perception: {fileID: 3334582884841471981}
   playerCaught: {fileID: 11400000, guid: ee8f3b07a96554292ab3dae3072132c1, type: 2}
   noticeAt: 0.2
+  player: {fileID: 11400000, guid: aea1ee3f0921148c5bbe085adf457964, type: 2}
+  yourRoom:
+    m_Center: {x: 2.25, y: 4.2, z: 7.5}
+    m_Extent: {x: 2.25, y: 1.4, z: 2.5}
+  lingerTime: 3
+  suspicionRaised: {fileID: 11400000, guid: bd50614c7ee2b432ea5dd1c6b840e2cb, type: 2}
+  clockTicked: {fileID: 11400000, guid: c20e5946f53b5433db70fa5f34b2273f, type: 2}
 --- !u!114 &3334582884841471981
 MonoBehaviour:
   m_ObjectHideFlags: 0

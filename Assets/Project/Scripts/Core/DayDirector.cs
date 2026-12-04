@@ -16,8 +16,9 @@ namespace TroUble.Core {
     /// wake up in bed → leave by the front door before the bus goes → school (a card) → home after school →
     /// evening and night in the house → lie down and sleep (or pass out at 2 AM) → the day's recap → next morning.
     /// Owns the GameClock and the cards between parts of the day, and settles the big jumps in the meters (overnight,
-    /// school). Getting caught costs Suspicion and Family Trust, takes your contraband, adds a chore and sends you to
-    /// your room. Full Suspicion means grounded: the day ends early. Out of energy, you pass out.
+    /// school, dinner). Getting caught costs Suspicion and Family Trust, takes your contraband, adds a chore and sends
+    /// you to your room. Sitting down for dinner skips the clock past it (a card); skipping dinner looks suspicious.
+    /// Full Suspicion means grounded: the day ends early. Out of energy, you pass out.
     /// </summary>
     public class DayDirector : MonoBehaviour {
         /// <summary>What happened today, for the school card and the recap.</summary>
@@ -34,6 +35,8 @@ namespace TroUble.Core {
             public bool HomeworkDone;
             public bool Grounded;
             public bool WentToBedHungry;
+            public bool AteDinner;
+            public bool MissedDinner;
         }
 
         [SerializeField] private DayPlan plan;
@@ -59,6 +62,11 @@ namespace TroUble.Core {
         [SerializeField] private VoidEventChannel sleepRequested;
         [SerializeField] private VoidEventChannel leftHouse;
         [SerializeField] private CatchChannel playerCaught;
+        [Tooltip( "You sat down at your place for dinner (DinnerSeat)." )]
+        [SerializeField] private VoidEventChannel dinnerJoined;
+        [SerializeField] private ItemChannel itemEaten;
+        [Tooltip( "The dinner meal: how full it makes you." )]
+        [SerializeField] private ItemData dinner;
 
         [Header( "Start" )]
         [SerializeField] private int startDay = 0;
@@ -75,6 +83,7 @@ namespace TroUble.Core {
         private bool wantsSleep;
         private bool leftForSchool;
         private bool handlingCatch;
+        private bool atDinner;
 
         public DayLog Today => today;
 
@@ -83,6 +92,7 @@ namespace TroUble.Core {
             sleepRequested.Subscribe( OnSleepRequested );
             leftHouse.Subscribe( OnLeftHouse );
             playerCaught.Subscribe( OnCaught );
+            dinnerJoined.Subscribe( OnDinner );
             input.RestartPressed += Restart;
         }
 
@@ -91,6 +101,7 @@ namespace TroUble.Core {
             sleepRequested.Unsubscribe( OnSleepRequested );
             leftHouse.Unsubscribe( OnLeftHouse );
             playerCaught.Unsubscribe( OnCaught );
+            dinnerJoined.Unsubscribe( OnDinner );
             input.RestartPressed -= Restart;
             Time.timeScale = 1f;
         }
@@ -148,9 +159,13 @@ namespace TroUble.Core {
             clock.Run();
 
             // ---- After school, evening, night: until you sleep, pass out, or get grounded ----
-            // (A catch in progress finishes its card first, even if it is the one that maxed Suspicion.)
-            while ( handlingCatch || ( !wantsSleep && clock.Hour < plan.PassOutHour && !stats.Exhausted && !stats.Grounded ) ) {
+            // (A catch or dinner in progress finishes its card first, even if it is the one that maxed Suspicion.)
+            while ( handlingCatch || atDinner || ( !wantsSleep && clock.Hour < plan.PassOutHour && !stats.Exhausted && !stats.Grounded ) ) {
                 hands.BreakingCurfew = clock.Hour >= plan.LightsOutHour && !InYourRoom();
+                if ( !today.AteDinner && !today.MissedDinner && !atDinner && clock.Hour >= plan.DinnerHour + plan.DinnerWindowHours ) {
+                    today.MissedDinner = true;
+                    stats.Add( MeterType.Suspicion, plan.MissedDinnerSuspicion );
+                }
                 yield return null;
             }
             hands.BreakingCurfew = false;
@@ -186,12 +201,36 @@ namespace TroUble.Core {
         private void OnCardClosed() { cardOpen = false; }
         private void OnSleepRequested() { wantsSleep = true; }
         private void OnLeftHouse() { leftForSchool = true; }
-        private bool InYourRoom() { return yourRoom.Contains( body.transform.position ); }
+        // Lying down only happens in your own bed (the body sits a little below the floor then, so check that first).
+        private bool InYourRoom() { return hands.IsLyingDown || yourRoom.Contains( body.transform.position ); }
+
+        // ---- Dinner: sit down at your place, the family eats (a card), the clock skips past it ----
+
+        private void OnDinner() {
+            if ( atDinner || handlingCatch || today == null || cardOpen || today.AteDinner ) { return; }
+            StartCoroutine( Dinner() );
+        }
+
+        private IEnumerator Dinner() {
+            atDinner = true;
+            today.AteDinner = true;
+            stats.AddTrait( TraitType.FamilyTrust, 1 );
+            // Dinner is over when the family gets up (DinnerHour + DinnerLengthHours), or a quarter hour after a
+            // latecomer sits down.
+            float end = Mathf.Max( plan.DinnerHour + plan.DinnerLengthHours, clock.Hour + 0.25f );
+            yield return Card( "DINNER", DinnerText( end ), () => {
+                hands.StandUp();
+                stats.PassTime( end - clock.Hour );
+                clock.Set( today.Day, end );
+                if ( dinner != null ) { itemEaten.Raise( dinner ); }
+            } );
+            atDinner = false;
+        }
 
         // ---- Getting caught: Suspicion and trust down, contraband goes back, one more chore, off to your room ----
 
         private void OnCaught( CatchReport report ) {
-            if ( handlingCatch || today == null || cardOpen ) { return; }
+            if ( handlingCatch || atDinner || today == null || cardOpen ) { return; }
             StartCoroutine( Caught() );
         }
 
@@ -303,6 +342,15 @@ namespace TroUble.Core {
             return sb.ToString();
         }
 
+        private string DinnerText( float end ) {
+            StringBuilder sb = new();
+            sb.AppendLine( "Family dinner." );
+            if ( plan.DinnerFlavor.Count > 0 ) { sb.AppendLine( plan.DinnerFlavor[Random.Range( 0, plan.DinnerFlavor.Count )] ); }
+            sb.AppendLine();
+            sb.Append( $"It's {ClockTime.Format( end )}. You're full." );
+            return sb.ToString();
+        }
+
         private string GroundedText() {
             return "That's it. Mom has had enough of you for one day.\n\n"
                 + "You're grounded. Straight to bed, right now.";
@@ -323,6 +371,7 @@ namespace TroUble.Core {
             if ( today.TasksDone.Count > 0 ) { sb.AppendLine( "Done: " + string.Join( ", ", today.TasksDone ) + "." ); }
             if ( today.TasksMissed.Count > 0 ) { sb.AppendLine( "Missed: " + string.Join( ", ", today.TasksMissed ) + "." ); }
             if ( today.TimesCaught > 0 ) { sb.AppendLine( today.TimesCaught == 1 ? "Caught once." : $"Caught {today.TimesCaught} times." ); }
+            if ( today.MissedDinner ) { sb.AppendLine( "You skipped family dinner. Mom noticed." ); }
             if ( today.WentToBedHungry ) { sb.AppendLine( "You went to bed hungry." ); }
             sb.AppendLine();
             sb.Append( $"Tomorrow is {plan.DayName( day + 1 )}." );

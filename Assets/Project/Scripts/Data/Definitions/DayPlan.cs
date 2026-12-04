@@ -60,6 +60,17 @@ namespace TroUble.Data {
         [field: SerializeField] public float CaughtSuspicion { get; private set; } = 30f;
         [field: SerializeField] public float MissedBusSuspicion { get; private set; } = 10f;
 
+        [field: Header( "Dinner and the parents" )]
+        [field: Tooltip( "Hours after DinnerHour that you can still sit down for dinner." )]
+        [field: SerializeField] public float DinnerWindowHours { get; private set; } = 0.5f;
+        [field: Tooltip( "How long family dinner lasts from DinnerHour: sitting down skips the clock to the end of it." )]
+        [field: SerializeField] public float DinnerLengthHours { get; private set; } = 0.75f;
+        [field: SerializeField] public float MissedDinnerSuspicion { get; private set; } = 10f;
+        [field: Tooltip( "Mom's room check finds you up, not in bed." )]
+        [field: SerializeField] public float RoomCheckOutOfBedSuspicion { get; private set; } = 12f;
+        [field: Tooltip( "Mom's room check finds your room empty (or you hiding)." )]
+        [field: SerializeField] public float RoomCheckEmptySuspicion { get; private set; } = 25f;
+
         [field: Header( "Clock speed: real minutes per in-game hour" )]
         [field: SerializeField] public float MorningMinutesPerHour { get; private set; } = 1.6f;
         [field: SerializeField] public float AfternoonMinutesPerHour { get; private set; } = 2f;
@@ -76,6 +87,15 @@ namespace TroUble.Data {
             "The substitute didn't know anyone's name.",
             "You saw a kid throw up on the bus. Not you, at least.",
             "Library day. You checked out the book with the scariest cover."
+        };
+
+        [field: Tooltip( "One of these goes on the dinner card at random." )]
+        [field: SerializeField, TextArea] public List<string> DinnerFlavor { get; private set; } = new() {
+            "Spaghetti. Dad asks how school was. You say \"fine.\"",
+            "Meatloaf again. Nobody says anything about the meatloaf.",
+            "Tacos! The best night of the week.",
+            "Something with broccoli in it. You eat around the broccoli.",
+            "Chicken and rice. Mom tells a long story about the neighbor's dog."
         };
 
         public string DayName( int day ) {

@@ -1,0 +1,435 @@
+using System.Collections.Generic;
+using UnityEngine;
+using TroUble.Audio;
+using TroUble.Data;
+using TroUble.Events;
+using TroUble.Interaction;
+using TroUble.Player;
+
+namespace TroUble.AI {
+    /// <summary>
+    /// A parent's day. Follows a ScheduleData by the game clock: at each entry's hour she walks to its waypoint and
+    /// does its activity (stand, sit, patrol, sleep, leave for work, call bedtime, check your room). Room doors on
+    /// her path open as she reaches them and close behind her. When the clock jumps (a card, school, the next
+    /// morning) she is simply already where the schedule says, lights included.
+    ///
+    /// Noticing is the same as before: when the player's misbehaviour catches her eye she stops and turns to look,
+    /// and once she is sure (Perception.Spotted) the player is caught. Asleep or away, she sees nothing.
+    /// </summary>
+    public class ParentAI : MonoBehaviour {
+        [SerializeField] private ScheduleData schedule;
+        [SerializeField] private DayPlan plan;
+
+        [Header( "Body" )]
+        [SerializeField] private NPCAgent agent;
+        [SerializeField] private NPCAnimator body;
+        [SerializeField] private Speaker speaker;
+        [SerializeField] private Footsteps footsteps;
+        [Tooltip( "The model. Switched off while asleep or away." )]
+        [SerializeField] private GameObject visual;
+        [SerializeField] private Collider bodyCollider;
+        [Tooltip( "Perception's eye: it drops to sitting height on a chair." )]
+        [SerializeField] private Transform eye;
+        [SerializeField] private float standEyeHeight = 1.62f;
+        [SerializeField] private float sitEyeHeight = 1.15f;
+        [Tooltip( "Optional. The shape under the duvet while she sleeps." )]
+        [SerializeField] private GameObject sleepingLump;
+
+        [Header( "Moving" )]
+        [SerializeField] private float turnSpeed = 240f;
+        [Tooltip( "Seconds she stands at each patrol stop." )]
+        [SerializeField] private float patrolWait = 5f;
+        [Tooltip( "Seconds to settle into a seat." )]
+        [SerializeField] private float sitTime = 0.6f;
+        [Tooltip( "A door on her path opens when she is this close to it." )]
+        [SerializeField] private float doorReach = 1.1f;
+        [Tooltip( "A door she opened closes again once she is this far past it." )]
+        [SerializeField] private float doorRelease = 1.8f;
+        [Tooltip( "Clock moving more than this many hours at once (a card, school, a debug key) = be there already." )]
+        [SerializeField] private float warpAfterHours = 0.17f;
+
+        [Header( "Noticing the player" )]
+        [SerializeField] private Perception perception;
+        [SerializeField] private CatchChannel playerCaught;
+        [SerializeField] private float noticeAt = 0.2f;
+
+        [Header( "Calls and the room check" )]
+        [SerializeField] private PlayerAnchor player;
+        [Tooltip( "Your bedroom: in it and lying in bed is what she wants to see." )]
+        [SerializeField] private Bounds yourRoom = new( new Vector3( 2.25f, 4.2f, 7.5f ), new Vector3( 4.5f, 2.8f, 5f ) );
+        [Tooltip( "Seconds she lingers after calling bedtime or looking into your room." )]
+        [SerializeField] private float lingerTime = 3f;
+        [SerializeField] private FloatChannel suspicionRaised;
+
+        [Header( "Channels" )]
+        [SerializeField] private ClockChannel clockTicked;
+
+        private static readonly List<Door> doors = new();
+        private static readonly Dictionary<Door, Vector3> doorCenters = new();
+
+        private readonly List<ScheduleEntry> entries = new();
+        private readonly List<Waypoint> stops = new();
+        private readonly HashSet<Door> doorsOnPath = new();
+        private readonly HashSet<Door> openedByMe = new();
+
+        private bool hasTime;
+        private int day;
+        private float hour;
+        private int entryIndex = -1;
+        private int stopIndex;
+        private bool arrived;
+        private bool done;
+        private float timer;
+        private bool alerted;
+        private float pathCheck;
+        private bool seating;
+        private float seatT;
+        private Vector3 seatFromPos;
+        private Quaternion seatFromRot;
+
+        public ScheduleEntry Current => entryIndex >= 0 ? entries[entryIndex] : default;
+        public bool IsSitting { get; private set; }
+        public bool IsHidden { get; private set; }
+        public bool Arrived => arrived;
+        /// <summary>The last room check's verdict, for tests: "in bed", "out of bed" or "empty".</summary>
+        public string LastRoomCheck { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod( RuntimeInitializeLoadType.SubsystemRegistration )]
+        private static void ResetStatics() { doors.Clear(); doorCenters.Clear(); }
+
+        private void Awake() {
+            if ( schedule != null ) { entries.AddRange( schedule.Entries ); }
+            entries.Sort( ( a, b ) => a.StartHour.CompareTo( b.StartHour ) );
+        }
+
+        private void OnEnable() {
+            clockTicked.Subscribe( OnClock );
+            perception.Spotted += OnSpotted;
+        }
+
+        private void OnDisable() {
+            clockTicked.Unsubscribe( OnClock );
+            perception.Spotted -= OnSpotted;
+        }
+
+        private void Start() { FindDoors(); }
+
+        // Room doors (not cabinets), with where their middle is while closed.
+        private static void FindDoors() {
+            if ( doors.Count > 0 ) { return; }
+            foreach ( Door door in FindObjectsByType<Door>( FindObjectsSortMode.None ) ) {
+                if ( !door.ParentsUse ) { continue; }
+                doors.Add( door );
+                doorCenters[door] = new Vector3( door.Doorway.x, door.transform.position.y, door.Doorway.z );
+            }
+        }
+
+        // ---- The clock: follow the schedule, or jump straight to it ----
+
+        private void OnClock( ClockTime time ) {
+            bool jump = !hasTime || time.Day != day || Mathf.Abs( time.Hour - hour ) > warpAfterHours;
+            hasTime = true;
+            day = time.Day;
+            hour = time.Hour;
+            if ( jump && entries.Count > 0 ) { Snap( IndexAt( hour ) ); }
+        }
+
+        // The entry in effect: the latest one that has started. Before the first, last night's last entry.
+        private int IndexAt( float h ) {
+            int index = entries.Count - 1;
+            for ( int i = 0; i < entries.Count; i++ ) {
+                if ( entries[i].StartHour <= h ) { index = i; }
+            }
+            return index;
+        }
+
+        // A bedtime call or a room check is finished before she moves on, even if she got there late.
+        private bool Blocking => entryIndex >= 0 && !done
+            && ( Current.Activity == ParentActivity.BedtimeCall || Current.Activity == ParentActivity.RoomCheck );
+
+        private void Update() {
+            if ( !hasTime || entries.Count == 0 || Time.deltaTime <= 0f ) { return; }
+
+            int wanted = IndexAt( hour );
+            if ( wanted != entryIndex && !Blocking ) { Begin( wanted ); }
+            if ( IsHidden ) { return; }
+
+            UpdateDoors();
+            if ( seating ) { Settle(); }
+
+            // Something caught her eye: stop and turn toward it until she loses interest. (Seated, she just looks.)
+            if ( perception.enabled && perception.Awareness >= noticeAt && !IsSitting ) {
+                if ( !alerted ) {
+                    alerted = true;
+                    agent.Stop();
+                }
+                agent.Face( perception.LastKnownPosition - transform.position, turnSpeed * Time.deltaTime );
+                return;
+            }
+            if ( alerted ) {
+                alerted = false;
+                if ( !arrived && stops.Count > 0 ) { WalkTo( stops[stopIndex] ); }
+            }
+
+            if ( stops.Count == 0 ) { return; }
+            if ( !arrived ) {
+                if ( !agent.HasArrived ) { return; }
+                arrived = true;
+                Arrive();
+            }
+            Stay();
+        }
+
+        // A new entry starts: get up, come back into the house if away, and head for the first waypoint.
+        private void Begin( int index ) {
+            entryIndex = index;
+            ScheduleEntry e = Current;
+            GetUp();
+            Hide( false, false );
+            alerted = false;
+            if ( e.Sound != null ) { e.Sound.PlayAt( transform.position ); }
+
+            Resolve( e );
+            stopIndex = 0;
+            arrived = false;
+            done = stops.Count == 0;
+            if ( stops.Count > 0 ) { WalkTo( stops[0] ); }
+        }
+
+        // The clock jumped: be at this entry's waypoint already, doing its thing. Lights end up as the day left them.
+        private void Snap( int index ) {
+            entryIndex = index;
+            ScheduleEntry e = Current;
+            ReplayLights();
+            GetUp();
+            Hide( false, false );
+            alerted = false;
+            openedByMe.Clear();
+            doorsOnPath.Clear();
+
+            Resolve( e );
+            stopIndex = 0;
+            arrived = true;
+            done = true;
+            if ( stops.Count == 0 ) { return; }
+            Waypoint w = stops[0];
+            switch ( e.Activity ) {
+                case ParentActivity.Sit:
+                    agent.Release();
+                    transform.SetPositionAndRotation( w.transform.position, w.transform.rotation );
+                    SetSitting( true );
+                    break;
+                case ParentActivity.Sleep:
+                case ParentActivity.Away:
+                    agent.Warp( w.transform.position, w.transform.rotation );
+                    Hide( true, e.Activity == ParentActivity.Sleep );
+                    break;
+                default:
+                    agent.Warp( w.transform.position, w.transform.rotation );
+                    timer = patrolWait;
+                    break;
+            }
+        }
+
+        private void Resolve( ScheduleEntry e ) {
+            stops.Clear();
+            if ( string.IsNullOrEmpty( e.WaypointId ) ) { return; }
+            foreach ( string id in e.WaypointId.Split( ',' ) ) {
+                Waypoint w = Waypoint.Find( id );
+                if ( w != null ) { stops.Add( w ); }
+                else { Debug.LogWarning( $"{name}: no waypoint called \"{id.Trim()}\"", this ); }
+            }
+        }
+
+        private void WalkTo( Waypoint w ) {
+            agent.GoTo( w.ApproachPoint );
+            pathCheck = 0f;
+        }
+
+        // ---- Arriving and staying ----
+
+        private void Arrive() {
+            ScheduleEntry e = Current;
+            Waypoint w = stops[stopIndex];
+            SetLight( w, e.Light, true );
+            if ( e.Speak && speaker != null ) { speaker.Say( e.Bark, interrupt: true ); }
+            timer = e.Activity == ParentActivity.Patrol ? patrolWait : lingerTime;
+
+            switch ( e.Activity ) {
+                case ParentActivity.Sit:
+                    agent.Release();
+                    seatFromPos = transform.position;
+                    seatFromRot = transform.rotation;
+                    seatT = 0f;
+                    seating = true;
+                    SetSitting( true );
+                    done = true;
+                    break;
+                case ParentActivity.Sleep:
+                case ParentActivity.Away:
+                    Hide( true, e.Activity == ParentActivity.Sleep );
+                    done = true;
+                    break;
+                case ParentActivity.RoomCheck:
+                    CheckRoom();
+                    break;
+                case ParentActivity.BedtimeCall:
+                    break;
+                default:
+                    done = true;
+                    break;
+            }
+        }
+
+        private void Stay() {
+            ScheduleEntry e = Current;
+            if ( IsSitting || IsHidden ) { return; }
+            agent.Face( stops[stopIndex].transform.forward, turnSpeed * Time.deltaTime );
+
+            timer -= Time.deltaTime;
+            if ( timer > 0f ) { return; }
+            if ( e.Activity == ParentActivity.BedtimeCall || e.Activity == ParentActivity.RoomCheck ) { done = true; }
+            if ( e.Activity == ParentActivity.Patrol && stops.Count > 1 ) {
+                stopIndex = ( stopIndex + 1 ) % stops.Count;
+                arrived = false;
+                WalkTo( stops[stopIndex] );
+            }
+        }
+
+        // Ease from where she stopped walking onto the seat.
+        private void Settle() {
+            seatT = Mathf.Min( 1f, seatT + Time.deltaTime / sitTime );
+            Transform seat = stops.Count > 0 ? stops[0].transform : transform;
+            float t = Mathf.SmoothStep( 0f, 1f, seatT );
+            transform.SetPositionAndRotation( Vector3.Lerp( seatFromPos, seat.position, t ), Quaternion.Slerp( seatFromRot, seat.rotation, t ) );
+            if ( seatT >= 1f ) { seating = false; }
+        }
+
+        // Mom looks into your room: in bed is good, up is suspicious, gone (or hiding) is worse.
+        private void CheckRoom() {
+            if ( player == null || !player.IsSet ) { LastRoomCheck = "empty"; return; }
+            bool inRoom = yourRoom.Contains( player.Controller.transform.position );
+            BarkTrigger bark;
+            float suspicion;
+            // Lying down is only possible in your own bed, so that always counts as in bed.
+            if ( player.Interactor.IsLyingDown ) {
+                LastRoomCheck = "in bed";
+                bark = BarkTrigger.RoomCheckInBed;
+                suspicion = 0f;
+            } else if ( inRoom && !player.Interactor.IsHidden ) {
+                LastRoomCheck = "out of bed";
+                bark = BarkTrigger.RoomCheckOutOfBed;
+                suspicion = plan.RoomCheckOutOfBedSuspicion;
+            } else {
+                LastRoomCheck = "empty";
+                bark = BarkTrigger.RoomCheckEmpty;
+                suspicion = plan.RoomCheckEmptySuspicion;
+            }
+            if ( speaker != null ) { speaker.Say( bark, interrupt: true ); }
+            if ( suspicion > 0f && suspicionRaised != null ) { suspicionRaised.Raise( suspicion ); }
+        }
+
+        // ---- Sitting, hiding, lights ----
+
+        private void SetSitting( bool sitting ) {
+            IsSitting = sitting;
+            if ( body != null ) { body.Sitting = sitting; }
+            if ( footsteps != null ) { footsteps.enabled = !sitting && !IsHidden; }
+            if ( eye != null ) {
+                Vector3 p = eye.localPosition;
+                p.y = sitting ? sitEyeHeight : standEyeHeight;
+                eye.localPosition = p;
+            }
+        }
+
+        // Standing up puts her back on the NavMesh right beside the seat.
+        private void GetUp() {
+            seating = false;
+            if ( !IsSitting ) { return; }
+            SetSitting( false );
+            agent.Warp( transform.position, transform.rotation );
+        }
+
+        private void Hide( bool hidden, bool lump ) {
+            if ( hidden == IsHidden && ( sleepingLump == null || sleepingLump.activeSelf == ( hidden && lump ) ) ) { return; }
+            IsHidden = hidden;
+            if ( visual != null ) { visual.SetActive( !hidden ); }
+            if ( bodyCollider != null ) { bodyCollider.enabled = !hidden; }
+            perception.enabled = !hidden;
+            if ( footsteps != null ) { footsteps.enabled = !hidden && !IsSitting; }
+            if ( sleepingLump != null ) { sleepingLump.SetActive( hidden && lump ); }
+            if ( hidden ) {
+                agent.Stop();
+                if ( speaker != null ) { speaker.StopTalking(); }
+            }
+        }
+
+        private static void SetLight( Waypoint w, LightChange change, bool click ) {
+            if ( w == null || w.RoomLight == null || change == LightChange.Leave ) { return; }
+            w.RoomLight.SetOn( change == LightChange.On, click );
+        }
+
+        // After a jump, work out what the lights she touches would be by now: run through the last 24 hours of
+        // entries in order (the ones later than now happened yesterday) and keep the last word on each light.
+        private void ReplayLights() {
+            Dictionary<LightSwitch, bool> state = new();
+            for ( int pass = 0; pass < 2; pass++ ) {
+                foreach ( ScheduleEntry e in entries ) {
+                    bool yesterday = e.StartHour > hour;
+                    if ( ( pass == 0 ) != yesterday || e.Light == LightChange.Leave ) { continue; }
+                    string first = string.IsNullOrEmpty( e.WaypointId ) ? null : e.WaypointId.Split( ',' )[0];
+                    Waypoint w = Waypoint.Find( first );
+                    if ( w != null && w.RoomLight != null ) { state[w.RoomLight] = e.Light == LightChange.On; }
+                }
+            }
+            foreach ( var pair in state ) { pair.Key.SetOn( pair.Value, false ); }
+        }
+
+        // ---- Doors: open the ones on her way as she reaches them, close them behind her ----
+
+        private void UpdateDoors() {
+            pathCheck -= Time.deltaTime;
+            if ( pathCheck <= 0f ) {
+                pathCheck = 0.3f;
+                doorsOnPath.Clear();
+                Vector3[] corners = agent.Corners;
+                for ( int i = 0; i + 1 < corners.Length; i++ ) {
+                    foreach ( Door door in doors ) {
+                        if ( DistanceToSegment( doorCenters[door], corners[i], corners[i + 1] ) < 0.5f ) { doorsOnPath.Add( door ); }
+                    }
+                }
+            }
+
+            Vector3 here = transform.position;
+            foreach ( Door door in doors ) {
+                Vector3 c = doorCenters[door];
+                bool sameFloor = Mathf.Abs( c.y - here.y ) < 1.2f;
+                float d = Vector2.Distance( new Vector2( c.x, c.z ), new Vector2( here.x, here.z ) );
+                if ( sameFloor && d < doorReach && doorsOnPath.Contains( door ) && !door.IsOpen ) {
+                    door.SetOpen( true );
+                    openedByMe.Add( door );
+                } else if ( ( d > doorRelease || !sameFloor ) && openedByMe.Contains( door ) ) {
+                    openedByMe.Remove( door );
+                    if ( door.IsOpen ) { door.SetOpen( false ); }
+                }
+            }
+        }
+
+        private static float DistanceToSegment( Vector3 p, Vector3 a, Vector3 b ) {
+            if ( Mathf.Abs( p.y - a.y ) > 1.2f && Mathf.Abs( p.y - b.y ) > 1.2f ) { return float.MaxValue; }
+            Vector2 p2 = new( p.x, p.z ), a2 = new( a.x, a.z ), b2 = new( b.x, b.z );
+            Vector2 ab = b2 - a2;
+            float t = ab.sqrMagnitude > 0f ? Mathf.Clamp01( Vector2.Dot( p2 - a2, ab ) / ab.sqrMagnitude ) : 0f;
+            return Vector2.Distance( p2, a2 + ab * t );
+        }
+
+        private void OnSpotted( Vector3 where ) {
+            playerCaught.Raise( new CatchReport { Reason = CatchReason.Seen, Item = null, Where = where } );
+        }
+
+        private void OnDrawGizmosSelected() {
+            Gizmos.color = new Color( 0.4f, 0.9f, 0.4f, 0.6f );
+            Gizmos.DrawWireCube( yourRoom.center, yourRoom.size );
+        }
+    }
+}

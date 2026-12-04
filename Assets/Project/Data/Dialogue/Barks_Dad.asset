@@ -15,50 +15,58 @@ MonoBehaviour:
   entries:
   - trigger: 0
     lines:
-    - "Hm."
-    - "Somebody up?"
+    - Hm.
+    - Somebody up?
   - trigger: 1
     lines:
-    - "I can hear you, bud."
+    - I can hear you, bud.
   - trigger: 2
     lines:
-    - "Don't make me get up."
+    - Don't make me get up.
   - trigger: 3
     lines:
-    - "Hand it over."
-    - "Nope. Nice try."
+    - Hand it over.
+    - Nope. Nice try.
   - trigger: 4
     lines:
-    - "Step three. Every time."
+    - Step three. Every time.
   - trigger: 5
     lines:
-    - "I was a kid too, you know."
+    - I was a kid too, you know.
   - trigger: 6
     lines:
-    - "Your brother says hi."
+    - Your brother says hi.
   - trigger: 7
     lines:
-    - "{first}. Living room."
+    - '{first}. Living room.'
   - trigger: 8
     lines:
-    - "Why is the Wi-Fi down AGAIN?"
-    - "Who took the remote?"
+    - Why is the Wi-Fi down AGAIN?
+    - Who took the remote?
   - trigger: 9
     lines:
-    - "Okay, that's not an accident."
+    - Okay, that's not an accident.
   - trigger: 10
     lines:
-    - "Come on out of the closet, champ."
+    - Come on out of the closet, champ.
   - trigger: 11
     lines:
-    - "Other people live here!"
+    - Other people live here!
   - trigger: 12
     lines:
-    - "Look at that, a miracle."
+    - Look at that, a miracle.
   - trigger: 13
     lines:
-    - "Your mother's going to ask about the trash."
+    - Your mother's going to ask about the trash.
   - trigger: 14
     lines:
-    - "Bed. Now."
-    - "Phones off, kiddo."
+    - Bed. Now.
+    - Phones off, kiddo.
+  - trigger: 27
+    lines:
+    - I'm home!
+    - Honey, I'm home!
+    - Hey, bud! I'm home!
+  - trigger: 22
+    lines:
+    - Dinner, bud!

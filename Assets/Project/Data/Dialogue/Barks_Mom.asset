@@ -69,3 +69,28 @@ MonoBehaviour:
     lines:
     - Lights out means lights out.
     - Night, sweetie.
+  - trigger: 22
+    lines:
+    - Dinner's ready!
+    - '{first}! Dinner! Wash your hands!'
+    - Come eat before it gets cold!
+  - trigger: 23
+    lines:
+    - '{first}! Bedtime! Teeth, pajamas, bed!'
+    - Half an hour till lights out, {first}!
+    - Bed! I mean it!
+  - trigger: 24
+    lines:
+    - Night, sweetie.
+    - Sleep tight. Love you.
+    - Good. Lights out.
+  - trigger: 25
+    lines:
+    - Why are you not in bed?
+    - '{first}. Bed. Now.'
+    - Lights out means lights out.
+  - trigger: 26
+    lines:
+    - ...{first}? Where are you?
+    - '{first}?! Where did you go?'
+    - Oh, you are in SO much trouble.

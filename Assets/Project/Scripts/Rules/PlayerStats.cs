@@ -8,7 +8,8 @@ namespace TroUble.Rules {
     /// The kid's numbers. Four meters from 0 to 100: Hunger, Energy and Fun (the HUD's Boredom bar) are full = good;
     /// Suspicion (the HUD's eye) is full = grounded. Plus the six hidden life traits, which only move by whole steps.
     /// Meters drain with the clock, food fills them, a parent noticing you raises Suspicion, missed chores cost
-    /// Suspicion and Grades. Every change goes out on MetersChanged; the HUD never touches this directly.
+    /// Suspicion and Grades, and a parent can add Suspicion outright (SuspicionRaised, e.g. Mom's room check).
+    /// Every change goes out on MetersChanged; the HUD never touches this directly.
     /// The DayDirector does the big jumps: overnight, school, getting caught.
     /// </summary>
     public class PlayerStats : MonoBehaviour {
@@ -25,6 +26,8 @@ namespace TroUble.Rules {
         [SerializeField] private DetectionChannel playerDetected;
         [SerializeField] private TaskChannel taskMissed;
         [SerializeField] private ItemChannel itemEaten;
+        [Tooltip( "A parent adds Suspicion directly (Mom's room check)." )]
+        [SerializeField] private FloatChannel suspicionRaised;
         [SerializeField] private MeterSnapshotChannel metersChanged;
 
         private MeterSnapshot meters;
@@ -55,6 +58,7 @@ namespace TroUble.Rules {
             playerDetected.Subscribe( OnDetected );
             taskMissed.Subscribe( OnMissed );
             itemEaten.Subscribe( OnEaten );
+            if ( suspicionRaised != null ) { suspicionRaised.Subscribe( OnSuspicionRaised ); }
         }
 
         private void OnDisable() {
@@ -62,6 +66,7 @@ namespace TroUble.Rules {
             playerDetected.Unsubscribe( OnDetected );
             taskMissed.Unsubscribe( OnMissed );
             itemEaten.Unsubscribe( OnEaten );
+            if ( suspicionRaised != null ) { suspicionRaised.Unsubscribe( OnSuspicionRaised ); }
         }
 
         private void Start() { Publish(); }
@@ -95,6 +100,8 @@ namespace TroUble.Rules {
             Add( MeterType.Suspicion, task.SuspicionIfMissed );
             AddTrait( TraitType.Grades, -task.GradesPenaltyIfMissed );
         }
+
+        private void OnSuspicionRaised( float amount ) { Add( MeterType.Suspicion, amount ); }
 
         private void OnEaten( ItemData food ) {
             meters.Hunger += food.HungerRelief;

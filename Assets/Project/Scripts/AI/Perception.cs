@@ -38,6 +38,16 @@ namespace TroUble.AI {
 
         private float Range => viewRange * viewMultiplier;
 
+        // Switched off (asleep, out of the house): she forgets, and the HUD stops counting her.
+        private void OnDisable() {
+            Awareness = 0f;
+            spotted = false;
+            if ( lastRaised > 0f && playerDetected != null ) {
+                playerDetected.Raise( new DetectionEvent { Watcher = transform, Level = DetectionLevel.None, Awareness = 0f } );
+            }
+            lastRaised = 0f;
+        }
+
         private void Update() {
             // Only a problem if she knows where the player is AND they are up to something.
             if ( KnowsWherePlayerIs() && player.Interactor.IsMisbehaving ) {

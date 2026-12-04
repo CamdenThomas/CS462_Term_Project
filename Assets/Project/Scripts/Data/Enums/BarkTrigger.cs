@@ -32,6 +32,14 @@ namespace TroUble.Data {
         FavorTakeTheFall,
         FavorRefused,
         Snitch,
-        StashNoticed
+        StashNoticed,
+
+        // Parents: the daily routine (schedule)
+        DinnerCall,
+        BedtimeCall,
+        RoomCheckInBed,
+        RoomCheckOutOfBed,
+        RoomCheckEmpty,
+        WelcomeHome
     }
 }

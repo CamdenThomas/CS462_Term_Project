@@ -15,6 +15,8 @@ namespace TroUble.Interaction {
         [SerializeField] private float holdTime = 0f;
         [SerializeField] private bool isOpen;
         [SerializeField] private bool isLocked;
+        [Tooltip( "A room door people walk through: parents open it when they reach it and close it behind them. Off for cabinets." )]
+        [SerializeField] private bool parentsUse;
         [Tooltip( "Start a closed door partly open (left ajar). It still counts as closed: using it swings it the rest of the way open." )]
         [SerializeField, Range( 0f, 1f )] private float startAjar = 0f;
 
@@ -29,10 +31,14 @@ namespace TroUble.Interaction {
         public string Prompt => isOpen ? closePrompt : openPrompt;
         public float HoldTime => holdTime;
         public bool IsOpen => isOpen;
+        public bool ParentsUse => parentsUse;
+        /// <summary>The middle of the doorway (where the closed panel sits), even if the door starts ajar.</summary>
+        public Vector3 Doorway { get; private set; }
 
         private void Awake() {
             if ( hinge == null ) { hinge = transform; }
             closedRotation = hinge.localRotation;
+            Doorway = PanelCenter();
             restSwing = startAjar;
             swing = isOpen ? 1f : restSwing;
             ApplySwing();
@@ -51,10 +57,23 @@ namespace TroUble.Interaction {
             hinge.localRotation = closedRotation * Quaternion.Euler( 0f, angle, 0f );
         }
 
+        // Read while the door is still in its scene pose (closed), before any ajar swing is applied.
+        private Vector3 PanelCenter() {
+            Renderer[] parts = GetComponentsInChildren<Renderer>();
+            if ( parts.Length == 0 ) { return transform.position; }
+            Bounds b = parts[0].bounds;
+            foreach ( Renderer r in parts ) { b.Encapsulate( r.bounds ); }
+            return b.center;
+        }
+
         public bool CanInteract( IInteractor who ) { return !isLocked; }
 
-        public void Interact( IInteractor who ) {
-            isOpen = !isOpen;
+        public void Interact( IInteractor who ) { SetOpen( !isOpen ); }
+
+        /// <summary>Open or close it from code (a parent walking through). Locks don't stop parents.</summary>
+        public void SetOpen( bool open ) {
+            if ( open == isOpen && restSwing == 0f ) { return; }
+            isOpen = open;
             restSwing = 0f;
             SfxCue cue = isOpen ? openSound : closeSound;
             if ( cue != null ) { cue.PlayAt( hinge.position ); }
