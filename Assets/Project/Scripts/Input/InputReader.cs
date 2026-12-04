@@ -28,6 +28,10 @@ namespace TroUble.Input {
         public event Action InteractStarted;
         public event Action InteractCanceled;
         public event Action RestartPressed;
+        public event Action EatStarted;
+        public event Action EatCanceled;
+        public event Action PocketPressed;
+        public event Action DropPressed;
 
         /// <summary>Raised after any rebind or reset, so prompts and keycaps can redraw their key names.</summary>
         public event Action BindingsChanged;
@@ -85,6 +89,20 @@ namespace TroUble.Input {
 
         public void OnRestart( InputAction.CallbackContext context ) {
             if ( context.started ) { RestartPressed?.Invoke(); }
+        }
+
+        // The thing in your hand: hold to eat it, put it in a pocket (or take it back out), drop it.
+        public void OnEat( InputAction.CallbackContext context ) {
+            if ( context.started ) { EatStarted?.Invoke(); }
+            else if ( context.canceled ) { EatCanceled?.Invoke(); }
+        }
+
+        public void OnPocket( InputAction.CallbackContext context ) {
+            if ( context.started ) { PocketPressed?.Invoke(); }
+        }
+
+        public void OnDrop( InputAction.CallbackContext context ) {
+            if ( context.started ) { DropPressed?.Invoke(); }
         }
 
         // In the input asset but not used by the game. The interface still requires them.

@@ -20,18 +20,21 @@ namespace TroUble.Data {
         [SerializeField, Range( 0f, 1f )] private float spatialBlend = 1f;
         [Tooltip( "Beyond this many metres you can't hear it at all." )]
         [SerializeField] private float maxDistance = 15f;
+        [Tooltip( "It comes from inside the walls themselves (the house settling), so walls don't muffle it." )]
+        [SerializeField] private bool inTheWalls;
 
         [Header( "Gameplay" )]
         [Tooltip( "How far parents can hear this, in metres. 0 = parents ignore it. The thing that plays the cue raises the noise." )]
         [SerializeField] private float noiseRadius = 0f;
 
         public float NoiseRadius => noiseRadius;
+        public bool InTheWalls => inTheWalls;
         public bool HasClips => clips.Count > 0 || standIn != ProceduralSound.Kind.None;
 
         private int lastClip = -1;
 
         /// <summary>Raised after every play, so the audio layer can fit the sound to the house (muffled behind walls).</summary>
-        public static event System.Action<AudioSource> Played;
+        public static event System.Action<SfxCue, AudioSource> Played;
 
         /// <summary>Plays a random take at a point in the world. volumeScale lets crouching play quieter steps.</summary>
         public AudioSource PlayAt( Vector3 position, float volumeScale = 1f ) => Play( position, volumeScale, spatialBlend );
@@ -59,7 +62,7 @@ namespace TroUble.Data {
             source.reverbZoneMix = blend > 0.5f ? 1f : 0f;
             source.maxDistance = maxDistance;
             source.Play();
-            Played?.Invoke( source );
+            Played?.Invoke( this, source );
             return source;
         }
     }

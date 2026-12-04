@@ -33,6 +33,9 @@ namespace TroUble.Audio {
         private float lastAudioGain = 1f;    // audio thread only
         private float nextCheck;
 
+        /// <summary>Never muffled: the sound is in the walls (the house settling).</summary>
+        public bool ThroughWalls { get; set; }
+
         /// <summary>Walls, floors and closed doors between the listener and the sound at the last check.</summary>
         public int Walls { get; private set; }
         public float Cutoff => cutoff;
@@ -44,7 +47,12 @@ namespace TroUble.Audio {
             SfxCue.Played += OnCuePlayed;
         }
 
-        private static void OnCuePlayed( AudioSource s ) { Attach( s ).Snap(); }
+        // Pool sources are shared by every cue, so each play says whether this one goes through walls.
+        private static void OnCuePlayed( SfxCue cue, AudioSource s ) {
+            SoundOcclusion o = Attach( s );
+            o.ThroughWalls = cue.InTheWalls;
+            o.Snap();
+        }
 
         /// <summary>The occlusion on this source, added if it has none.</summary>
         public static SoundOcclusion Attach( AudioSource s ) {
@@ -92,7 +100,7 @@ namespace TroUble.Audio {
         private void Measure() {
             nextCheck = Time.unscaledTime + 0.1f + Random.value * 0.02f;   // spread the checks out
             Walls = 0;
-            if ( source.spatialBlend < 0.5f ) { return; }   // flat UI sounds aren't anywhere
+            if ( ThroughWalls || source.spatialBlend < 0.5f ) { return; }   // flat UI sounds aren't anywhere
             if ( listener == null || !listener.isActiveAndEnabled ) { listener = FindAnyObjectByType<AudioListener>(); }
             if ( listener == null ) { return; }
             Vector3 from = listener.transform.position;

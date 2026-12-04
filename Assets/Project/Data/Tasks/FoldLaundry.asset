@@ -21,5 +21,6 @@ MonoBehaviour:
   <Rewards>k__BackingField:
   - Trait: 4
     Amount: 1
+  <FunIfDone>k__BackingField: 20
   <SuspicionIfMissed>k__BackingField: 15
   <GradesPenaltyIfMissed>k__BackingField: 0

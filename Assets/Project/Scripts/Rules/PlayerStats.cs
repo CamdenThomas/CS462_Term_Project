@@ -7,7 +7,8 @@ namespace TroUble.Rules {
     /// <summary>
     /// The kid's numbers. Four meters from 0 to 100: Hunger, Energy and Fun (the HUD's Boredom bar) are full = good;
     /// Suspicion (the HUD's eye) is full = grounded. Plus the six hidden life traits, which only move by whole steps.
-    /// Meters drain with the clock, food fills them, a parent noticing you raises Suspicion, missed chores cost
+    /// Meters drain with the clock, food fills them, a chore done passes the time (Fun, once per chore a day), a
+    /// parent noticing you raises Suspicion, missed chores cost
     /// Suspicion and Grades, and a parent can add Suspicion outright (SuspicionRaised, e.g. Mom's room check).
     /// Every change goes out on MetersChanged; the HUD never touches this directly.
     /// The DayDirector does the big jumps: overnight, school, getting caught.
@@ -25,6 +26,7 @@ namespace TroUble.Rules {
         [SerializeField] private ClockChannel clockTicked;
         [SerializeField] private DetectionChannel playerDetected;
         [SerializeField] private TaskChannel taskMissed;
+        [SerializeField] private TaskChannel taskCompleted;
         [SerializeField] private ItemChannel itemEaten;
         [Tooltip( "A parent adds Suspicion directly (Mom's room check)." )]
         [SerializeField] private FloatChannel suspicionRaised;
@@ -35,6 +37,7 @@ namespace TroUble.Rules {
         private readonly Dictionary<TraitType, int> traits = new();
         private readonly Dictionary<Transform, float> watchers = new();
         private int lastDay = int.MinValue;
+        private readonly HashSet<TaskData> funToday = new();
         private float lastHour;
 
         public float Hunger => meters.Hunger;
@@ -57,6 +60,7 @@ namespace TroUble.Rules {
             clockTicked.Subscribe( OnClock );
             playerDetected.Subscribe( OnDetected );
             taskMissed.Subscribe( OnMissed );
+            if ( taskCompleted != null ) { taskCompleted.Subscribe( OnCompleted ); }
             itemEaten.Subscribe( OnEaten );
             if ( suspicionRaised != null ) { suspicionRaised.Subscribe( OnSuspicionRaised ); }
         }
@@ -65,6 +69,7 @@ namespace TroUble.Rules {
             clockTicked.Unsubscribe( OnClock );
             playerDetected.Unsubscribe( OnDetected );
             taskMissed.Unsubscribe( OnMissed );
+            if ( taskCompleted != null ) { taskCompleted.Unsubscribe( OnCompleted ); }
             itemEaten.Unsubscribe( OnEaten );
             if ( suspicionRaised != null ) { suspicionRaised.Unsubscribe( OnSuspicionRaised ); }
         }
@@ -103,6 +108,12 @@ namespace TroUble.Rules {
 
         private void OnSuspicionRaised( float amount ) { Add( MeterType.Suspicion, amount ); }
 
+        // A chore passes the time. Only the first time each day: unmaking and remaking the bed isn't a game.
+        private void OnCompleted( TaskData task ) {
+            if ( task.Kind != TaskKind.Chore || task.FunIfDone <= 0f || !funToday.Add( task ) ) { return; }
+            Add( MeterType.Boredom, task.FunIfDone );
+        }
+
         private void OnEaten( ItemData food ) {
             meters.Hunger += food.HungerRelief;
             meters.Fun += food.BoredomRelief;
@@ -131,6 +142,7 @@ namespace TroUble.Rules {
         /// <summary>A new morning: hungrier, as rested as the sleep allows, and Mom has calmed down (some).</summary>
         public void NewMorning( float hoursSlept, bool wasGrounded ) {
             watchers.Clear();
+            funToday.Clear();
             meters.Hunger -= plan.OvernightHunger;
             meters.Energy = Mathf.Max( 5f, hoursSlept * plan.EnergyPerSleepHour );
             meters.Fun = plan.MorningFun;

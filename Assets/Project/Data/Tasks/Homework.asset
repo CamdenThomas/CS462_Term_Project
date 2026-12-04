@@ -23,5 +23,6 @@ MonoBehaviour:
     Amount: 2
   - Trait: 3
     Amount: 1
+  <FunIfDone>k__BackingField: 0
   <SuspicionIfMissed>k__BackingField: 10
   <GradesPenaltyIfMissed>k__BackingField: 2

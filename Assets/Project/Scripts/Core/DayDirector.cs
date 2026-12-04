@@ -240,10 +240,10 @@ namespace TroUble.Core {
             handlingCatch = true;
             today.TimesCaught++;
             bool afterLightsOut = hands.BreakingCurfew;
+            // She takes what she can see: contraband in your hand. Your pockets she doesn't search (yet).
             List<string> taken = new();
-            foreach ( ItemData item in pockets.Items ) {
-                if ( item.IsContraband ) { taken.Add( item.DisplayName.ToLower() ); }
-            }
+            ItemData inHand = pockets.VisibleContraband();
+            if ( inHand != null ) { taken.Add( inHand.DisplayName.ToLower() ); }
 
             stats.Add( MeterType.Suspicion, plan.CaughtSuspicion );
             stats.AddTrait( TraitType.FamilyTrust, -1 );
@@ -266,17 +266,14 @@ namespace TroUble.Core {
             handlingCatch = false;
         }
 
-        // Every contraband item goes back where it came from.
+        // The contraband in your hand goes back where it came from.
         private void Confiscate() {
-            List<ItemData> carried = new( pockets.Items );
-            ItemPickup[] pickups = FindObjectsByType<ItemPickup>( FindObjectsInactive.Include, FindObjectsSortMode.None );
-            foreach ( ItemData item in carried ) {
-                if ( !item.IsContraband ) { continue; }
-                pockets.Remove( item );
-                foreach ( ItemPickup pickup in pickups ) {
-                    if ( pickup.Item == item && !pickup.gameObject.activeSelf ) { pickup.Restore(); break; }
-                }
-            }
+            ItemData item = pockets.VisibleContraband();
+            if ( item == null ) { return; }
+            ItemPickup source = pockets.HeldSource;
+            pockets.Remove( item );
+            if ( source == null ) { source = ItemPickup.FindFor( item, onlyPutAway: true ); }
+            if ( source != null ) { source.Restore(); }
         }
 
         // Bedtime: anything undone is missed. Write down how the day went for the recap and tomorrow's school card.

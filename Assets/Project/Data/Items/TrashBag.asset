@@ -16,6 +16,8 @@ MonoBehaviour:
   <DisplayName>k__BackingField: Trash bag
   <Icon>k__BackingField: {fileID: 0}
   <IsContraband>k__BackingField: 0
+  <Small>k__BackingField: 0
+  <Smears>k__BackingField: 0
   <ClearsOvernight>k__BackingField: 1
   <HungerRelief>k__BackingField: 0
   <BoredomRelief>k__BackingField: 0

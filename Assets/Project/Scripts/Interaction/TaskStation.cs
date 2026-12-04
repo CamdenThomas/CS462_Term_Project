@@ -11,7 +11,7 @@ namespace TroUble.Interaction {
     /// </summary>
     public class TaskStation : MonoBehaviour, IPriorityInteractable {
         [SerializeField] private TaskData task;
-        [Tooltip( "Optional: something the player has to be carrying, used up when the task is done." )]
+        [Tooltip( "Optional: something the player has to have in their hand, used up when the task is done." )]
         [SerializeField] private ItemData requiredItem;
         [SerializeField] private SfxCue doneSound;
 
@@ -53,7 +53,8 @@ namespace TroUble.Interaction {
 
         public bool CanInteract( IInteractor who ) {
             if ( !onList || done || !task.IsOpenAt( hour ) ) { return false; }
-            return requiredItem == null || who.Items.Has( requiredItem );
+            if ( requiredItem == null ) { return true; }
+            return who.Items is IHands hands ? hands.Held == requiredItem : who.Items.Has( requiredItem );
         }
 
         public void Interact( IInteractor who ) {

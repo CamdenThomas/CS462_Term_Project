@@ -101,6 +101,9 @@ MonoBehaviour:
   crouchHeight: 0.8
   standEye: 1.1
   crouchEye: 0.7
+  lyingPitchMin: -85
+  lyingPitchMax: 10
+  getUpTime: 0.7
 --- !u!114 &5599500134781009884
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -124,10 +127,15 @@ MonoBehaviour:
   focusChanged: {fileID: 11400000, guid: 1337cd280d5b34ea2a55b5a6f08cdb5d, type: 2}
   interactProgress: {fileID: 11400000, guid: ee1896c654c844422be60b195e4f33a6, type: 2}
   eatTime: 1.5
+  dropMask:
+    serializedVersion: 2
+    m_Bits: 1
+  dropSound: {fileID: 0}
   eatSound: {fileID: 0}
   itemEaten: {fileID: 11400000, guid: 951c4112e7d3c43cf910468b1585cca1, type: 2}
   squeezeSlack: 0.5
   squeezeAngle: 40
+  useSlip: 0.15
 --- !u!114 &1728747960874959223
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -140,9 +148,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d20cfe6835386438f92e0fa3cdd6180f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TroUble.Player::TroUble.Player.Inventory
-  capacity: 4
+  pocketSlots: 2
+  smearChance: 0.35
   inventoryChanged: {fileID: 11400000, guid: 09883ba6dd5d343c2b3b8be34da66482, type: 2}
-  items: []
+  handsChanged: {fileID: 11400000, guid: d3a6f06510644ce99ddf7ecb4d3e40f5, type: 2}
 --- !u!1 &469485166894693031
 GameObject:
   m_ObjectHideFlags: 0
@@ -174,7 +183,8 @@ Transform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 8411164531555546597}
   m_Father: {fileID: 3453235528772175485}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!20 &6699940672913323569
@@ -312,3 +322,52 @@ Transform:
   - {fileID: 6154333563160505274}
   m_Father: {fileID: 8554394410909868180}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2968471408871348848
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8411164531555546597}
+  - component: {fileID: 8843265057140731402}
+  m_Layer: 0
+  m_Name: HandAnchor
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8411164531555546597
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2968471408871348848}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.19, y: -0.15, z: 0.42}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6154333563160505274}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8843265057140731402
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2968471408871348848}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 22e838e1ffc2240008f3379d4e25b1e1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TroUble.Player::TroUble.Player.HeldItemView
+  inventory: {fileID: 1728747960874959223}
+  handsChanged: {fileID: 11400000, guid: d3a6f06510644ce99ddf7ecb4d3e40f5, type: 2}
+  maxSize: 0.11
+  body: {fileID: 3297617052044798162}
+  bobAmount: 0.008

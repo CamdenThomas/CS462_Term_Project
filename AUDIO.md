@@ -15,12 +15,12 @@ To replace a track, swap the clip on the prefab. A stage's Tension and Chase loo
 With no music in normal play, the house carries the mood. These sounds are made in code (`ProceduralSound` in `Scripts/Data/Audio`), so there are no files to sync:
 
 - **AmbientSound** (looping, from one spot): the fridge (runs a minute or two, shudders to a stop, rests), the kitchen clock, the laundry and bathroom tubes (buzz only while lit), the dying hall bulb (crackles as it stutters), the cartoon on in your brother's empty room (`SFX_TV_CartoonUpstairs`). They live under `House_Greybox/Sound/Ambience`. A recording dropped in an AmbientSound's `Recording` slot replaces the generated loop.
-- **HouseSettling:** every 30 to 80 s the house groans from one of the spots under `Sound/Settling` (twice as often in the evening). Parents ignore it.
-- **CreakyBoard:** stairs 3 and 14 and the landing board (`Sound/Creaks`) creak under you *and* under parents, so a creak on the stairs means someone is coming up.
+- **HouseSettling:** every 30 to 80 s the house groans from one of the spots under `Sound/Settling` (twice as often in the evening). About a third of the time it's a slow timber creak (`SFX_House_Creak`) instead of the deep groan (`SFX_House_Settle`). Both are in the walls, so walls never muffle them. Parents ignore it.
+- **CreakyBoard:** stairs 3 and 14 and the landing board (`Sound/Creaks`) creak under you *and* under parents, so a creak on the stairs means someone is coming up. Crouching spreads your weight: crouched, you cross them silently, but standing up while you're on one makes it creak.
 - **TVSet:** the living-room TV (`SFX_TV_CartoonLiving`) is on while a parent sits on a couch waypoint that points at it. Getting up switches it off with a click you can hear upstairs.
 - **ToyPiano:** your battery toy piano on the rug sometimes plays the start of its tune at night, slowing and going flat. It's the batteries. It never starts while you're right next to it.
 
-An `SfxCue` with no recordings plays its `Stand In` sound instead (SFX_TV_Click, SFX_Fridge_Stop). Recordings added to its Clips list take over. Each play picks a random take, never the same one twice in a row. SFX_FloorCreak uses the five recorded takes in `DriveAssets/SFX/House`, and SFX_House_Settle plays the same takes slowed to about half speed, which turns a creak into a groan.
+An `SfxCue` with no recordings plays its `Stand In` sound instead (SFX_TV_Click, SFX_Fridge_Stop). Recordings added to its Clips list take over. Each play picks a random take, never the same one twice in a row. SFX_FloorCreak uses the five recorded takes in `DriveAssets/SFX/House`. SFX_House_Creak plays the same takes slowed to about 0.6 speed (a creak of timber far off), and SFX_House_Settle is the generated groan.
 
 ## Walls, doors and rooms
 

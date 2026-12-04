@@ -4,8 +4,8 @@ using TroUble.Data;
 
 namespace TroUble.Interaction {
     /// <summary>
-    /// A secret spot for contraband (the shoebox in your room). Click while carrying contraband to stash it, so a
-    /// parent who sees you sees nothing; click with empty hands to take it back out. What is in here stays from day
+    /// A secret spot for contraband (the shoebox in your room). Click with contraband in your hand to stash it, so a
+    /// parent who sees you sees nothing; click with an empty hand to take it back out. What is in here stays from day
     /// to day. Later, a parent's room check can find it.
     /// </summary>
     public class Stash : MonoBehaviour, IInteractable, IItemHolder {
@@ -34,7 +34,7 @@ namespace TroUble.Interaction {
         public bool CanInteract( IInteractor who ) {
             lastAsked = who;
             if ( ContrabandOn( who ) != null ) { return items.Count < capacity; }
-            return items.Count > 0;
+            return items.Count > 0 && !HandFull( who );
         }
 
         public void Interact( IInteractor who ) {
@@ -65,13 +65,17 @@ namespace TroUble.Interaction {
 
         public bool Has( ItemData item ) { return items.Contains( item ); }
 
+        // The contraband in the player's hand (what's in their pockets stays there).
         private static ItemData ContrabandOn( IInteractor who ) {
             if ( who == null ) { return null; }
+            if ( who.Items is IHands hands ) { return hands.Held != null && hands.Held.IsContraband ? hands.Held : null; }
             foreach ( ItemData item in who.Items.Items ) {
                 if ( item.IsContraband ) { return item; }
             }
             return null;
         }
+
+        private static bool HandFull( IInteractor who ) => who != null && who.Items is IHands hands && hands.Held != null;
 
         private void RefreshProp() {
             if ( whileFull != null ) { whileFull.SetActive( items.Count > 0 ); }

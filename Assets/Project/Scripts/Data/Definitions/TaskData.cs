@@ -17,6 +17,8 @@ namespace TroUble.Data {
         [field: SerializeField] public float AvailableFromHour { get; private set; } = 15.5f;
         [field: SerializeField] public float DueHour { get; private set; } = 21f;
         [field: SerializeField] public List<TraitDelta> Rewards { get; private set; } = new();
+        [field: Tooltip( "Fun gained the first time it's done each day (a chore passes the time). Homework gives none." )]
+        [field: SerializeField] public float FunIfDone { get; private set; } = 20f;
         [field: SerializeField] public float SuspicionIfMissed { get; private set; }
         [field: SerializeField] public int GradesPenaltyIfMissed { get; private set; }
 

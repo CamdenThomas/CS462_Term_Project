@@ -8,11 +8,12 @@ namespace TroUble.Player {
     /// <summary>
     /// Finds what the player is looking at. Use (click) works things: doors, cabinets, pickups, switches.
     /// Crouch works hiding spots, but only a fresh crouch press made while looking at the spot, so walking
-    /// past a vent while already crouched never pulls you in. Carrying food with nothing usable in front of you
-    /// (or tucked away in a hiding spot), holding Use eats it. Talks to the UI only through channels.
+    /// past a vent while already crouched never pulls you in. The thing in your hand has its own keys: hold Eat (F)
+    /// to eat it (or a snack from a pocket), Pocket (Q) puts it away or takes the last thing back out, Drop (G) puts
+    /// it down in front of you. Only what's in your hand can be seen. Talks to the UI only through channels.
     /// </summary>
     public class PlayerInteractor : MonoBehaviour, IInteractor {
-        private enum HoldKind { None, Use, Hide }
+        private enum HoldKind { None, Use, Hide, Eat }
 
         [SerializeField] private InputReader input;
         [SerializeField] private PlayerController controller;
@@ -25,6 +26,9 @@ namespace TroUble.Player {
 
         [Header( "Eating what you carry" )]
         [SerializeField] private float eatTime = 1.5f;
+        [Tooltip( "Where dropped things can land: floors, furniture, walls (to stop at)." )]
+        [SerializeField] private LayerMask dropMask = 1;
+        [SerializeField] private SfxCue dropSound;
         [SerializeField] private SfxCue eatSound;
         [SerializeField] private ItemChannel itemEaten;
 
@@ -52,7 +56,7 @@ namespace TroUble.Player {
         private IInteractable restingOn;    // the bed the player is lying in
         private string raisedPrompt;
         private readonly System.Collections.Generic.List<IInteractable> candidates = new();
-        private EatAction eat;
+        private ItemData eating;
 
         public Transform Transform => transform;
         public IItemHolder Items => inventory;
@@ -61,21 +65,23 @@ namespace TroUble.Player {
 
         /// <summary>
         /// True while the player is doing something a parent would mind: looking at something off limits from
-        /// within reach, carrying contraband, or being out of their room after lights out. Just being around the
-        /// house is fine.
+        /// within reach, holding contraband where it can be seen, or being out of their room after lights out.
+        /// Just being around the house is fine, and a cookie in a pocket is invisible.
         /// </summary>
-        public bool IsMisbehaving => lookingAtOffLimits || inventory.FirstContraband() != null || BreakingCurfew;
+        public bool IsMisbehaving => lookingAtOffLimits || inventory.VisibleContraband() != null || BreakingCurfew;
 
         /// <summary>Set by the day: past lights out and not in your room.</summary>
         public bool BreakingCurfew { get; set; }
         public IInteractable Focused => focused;
 
-        private void Awake() { eat = new EatAction( this ); }
-
         private void OnEnable() {
             input.InteractStarted += OnUsePressed;
             input.InteractCanceled += OnUseReleased;
             input.CrouchChanged += OnCrouch;
+            input.EatStarted += OnEatPressed;
+            input.EatCanceled += OnEatReleased;
+            input.PocketPressed += OnPocket;
+            input.DropPressed += OnDrop;
             controller.GotUp += OnGotUp;
         }
 
@@ -83,6 +89,10 @@ namespace TroUble.Player {
             input.InteractStarted -= OnUsePressed;
             input.InteractCanceled -= OnUseReleased;
             input.CrouchChanged -= OnCrouch;
+            input.EatStarted -= OnEatPressed;
+            input.EatCanceled -= OnEatReleased;
+            input.PocketPressed -= OnPocket;
+            input.DropPressed -= OnDrop;
             controller.GotUp -= OnGotUp;
             SetFocus( null, null, true );
         }
@@ -113,20 +123,16 @@ namespace TroUble.Player {
             spot = null;
             lookingAtOffLimits = false;
 
-            // Tucked away, the only things in reach are the way out and whatever snack came along.
+            // Tucked away, the only thing in reach is the way out.
             if ( IsHidden ) {
                 spot = hideSpot;
-                use = EatIfCarryingFood();
                 return;
             }
             // Lying in bed, the bed is all there is.
             if ( IsLyingDown ) { use = restingOn; return; }
 
             Transform eye = cam.transform;
-            if ( !Physics.Raycast( eye.position, eye.forward, out RaycastHit hit, reach, mask ) ) {
-                use = EatIfCarryingFood();
-                return;
-            }
+            if ( !Physics.Raycast( eye.position, eye.forward, out RaycastHit hit, reach, mask ) ) { return; }
             lastHitPoint = hit.point;
 
             // Off-limits places count even where there is nothing to use, like the inside of a cabinet.
@@ -139,37 +145,104 @@ namespace TroUble.Player {
                 return;
             }
 
-            use = BestUsable( hit.collider ) ?? EatIfCarryingFood();
+            use = BestUsable( hit.collider );
         }
 
-        // Anything with something to eat in the pockets can be eaten where you stand.
-        private IInteractable EatIfCarryingFood() {
-            foreach ( ItemData item in inventory.Items ) {
-                if ( item.HungerRelief > 0f || item.BoredomRelief > 0f ) {
-                    eat.Food = item;
-                    return eat;
-                }
+        // ---- The thing in your hand ----
+
+        private static bool IsFood( ItemData item ) => item != null && ( item.HungerRelief > 0f || item.BoredomRelief > 0f );
+
+        /// <summary>What Eat would eat now: the food in your hand, else the last snack in a pocket.</summary>
+        public ItemData FoodToEat() {
+            if ( IsFood( inventory.Held ) ) { return inventory.Held; }
+            for ( int i = inventory.Pockets.Count - 1; i >= 0; i-- ) {
+                if ( IsFood( inventory.Pockets[i] ) ) { return inventory.Pockets[i]; }
             }
             return null;
+        }
+
+        private void OnEatPressed() {
+            if ( IsLyingDown ) { return; }
+            ItemData food = FoodToEat();
+            if ( food == null ) {
+                inventory.Say( inventory.Held != null ? $"You can't eat the {inventory.Held.DisplayName.ToLower()}" : "Nothing to eat" );
+                return;
+            }
+            eating = food;
+            StartHold( HoldKind.Eat );
+        }
+
+        private void OnEatReleased() {
+            if ( holding == HoldKind.Eat ) { CancelHold(); }
         }
 
         private void Eat( ItemData food ) {
             if ( !inventory.Remove( food ) ) { return; }
             if ( eatSound != null ) { eatSound.PlayAt( transform.position ); }
             itemEaten.Raise( food );
+            Refocus();
         }
 
-        /// <summary>"Hold Click: Eat Cookie". Not a thing in the world, so it lives here.</summary>
-        private sealed class EatAction : IInteractable {
-            private readonly PlayerInteractor owner;
-            public ItemData Food;
+        // Hand to pocket, or with an empty hand, the last thing pocketed back out.
+        private void OnPocket() {
+            if ( IsLyingDown ) { return; }
+            if ( inventory.Held != null ) { inventory.Pocket(); }
+            else if ( !inventory.TakeFromPocket() ) { inventory.Say( "Your pockets are empty" ); }
+            Refocus();
+        }
 
-            public EatAction( PlayerInteractor owner ) { this.owner = owner; }
+        private void OnDrop() {
+            if ( inventory.Held == null ) { inventory.Say( "Nothing in your hand" ); return; }
+            if ( IsHidden || IsLyingDown ) { inventory.Say( "Not here" ); return; }
+            if ( !DropPoint( out Vector3 point ) ) { inventory.Say( "No room to put it down" ); return; }
+            ItemData item = inventory.TakeOutOfHand( out ItemPickup source );
+            if ( source == null ) {
+                inventory.Add( item );
+                inventory.Say( $"You can't put the {item.DisplayName.ToLower()} down" );
+                return;
+            }
+            Quaternion facing = Quaternion.Euler( 0f, cam.transform.eulerAngles.y, 0f );
+            source.DropAt( point + Vector3.up * BottomOffset( source.transform, facing ), facing );
+            if ( dropSound != null ) { dropSound.PlayAt( point ); }
+            Refocus();
+        }
 
-            public string Prompt => Food != null ? $"Eat {Food.DisplayName}" : string.Empty;
-            public float HoldTime => owner.eatTime;
-            public bool CanInteract( IInteractor who ) { return Food != null && owner.inventory.Has( Food ); }
-            public void Interact( IInteractor who ) { owner.Eat( Food ); }
+        /// <summary>Where Drop would put things: the surface in front of you (stopping short of walls), or the floor.</summary>
+        public bool DropPoint( out Vector3 point ) {
+            Transform eye = cam.transform;
+            Vector3 flat = Vector3.ProjectOnPlane( eye.forward, Vector3.up );
+            if ( flat.sqrMagnitude < 0.01f ) { flat = transform.forward; }
+            Vector3 aim = eye.forward;
+            Vector3 from = eye.position;
+            // Aim where you look, but never farther than arm's reach.
+            if ( Physics.Raycast( from, aim, out RaycastHit hit, reach, dropMask, QueryTriggerInteraction.Ignore ) ) {
+                point = hit.point + hit.normal * 0.12f;
+            } else {
+                point = from + aim * Mathf.Min( reach, 0.9f );
+            }
+            // Then let it fall onto whatever is below.
+            if ( Physics.Raycast( point + Vector3.up * 0.05f, Vector3.down, out RaycastHit below, 3f, dropMask, QueryTriggerInteraction.Ignore ) ) {
+                point = below.point;
+                return true;
+            }
+            point = default;
+            return false;
+        }
+
+        // How far above its root the item's lowest point is when standing upright, so it sits on the surface.
+        private static float BottomOffset( Transform item, Quaternion facing ) {
+            float lowest = float.MaxValue;
+            Matrix4x4 rootToWorld = Matrix4x4.TRS( Vector3.zero, facing, item.lossyScale );
+            foreach ( MeshFilter f in item.GetComponentsInChildren<MeshFilter>( true ) ) {
+                if ( f.sharedMesh == null ) { continue; }
+                Matrix4x4 m = rootToWorld * item.worldToLocalMatrix * f.transform.localToWorldMatrix;
+                Bounds b = f.sharedMesh.bounds;
+                for ( int i = 0; i < 8; i++ ) {
+                    Vector3 c = new( ( i & 1 ) == 0 ? b.min.x : b.max.x, ( i & 2 ) == 0 ? b.min.y : b.max.y, ( i & 4 ) == 0 ? b.min.z : b.max.z );
+                    lowest = Mathf.Min( lowest, m.MultiplyPoint3x4( c ).y );
+                }
+            }
+            return lowest == float.MaxValue ? 0f : -lowest + 0.002f;
         }
 
         // An object can carry more than one interactable (the bed: lie down, or make it). Of the ones usable now,
@@ -189,27 +262,19 @@ namespace TroUble.Player {
             return best;
         }
 
-        // Looking at something new cancels whatever was being held.
+        // Looking at something new cancels whatever was being held (but you can look around while you eat).
         private void SetFocus( IInteractable use, IHideSpot spot, bool force ) {
             if ( !force && use == focused && spot == focusedSpot ) { return; }
             focused = use;
             focusedSpot = spot;
-            CancelHold();
+            if ( holding != HoldKind.Eat ) { CancelHold(); }
             RaiseFocus();
         }
 
         private void RaiseFocus() {
             FocusInfo info = new FocusInfo();
             raisedPrompt = focused != null ? focused.Prompt : null;
-            if ( IsHidden && hideSpot != null && focused != null ) {
-                // Hidden with a snack: eating is the click, climbing out moves to crouch only.
-                info.HasFocus = true;
-                info.Prompt = focused.Prompt;
-                info.HoldTime = focused.HoldTime;
-                info.Input = PromptInput.Use;
-                info.AltPrompt = hideSpot.ExitPrompt;
-                info.AltInput = PromptInput.Crouch;
-            } else if ( IsHidden && hideSpot != null ) {
+            if ( IsHidden && hideSpot != null ) {
                 info.HasFocus = true;
                 info.Prompt = hideSpot.ExitPrompt;
                 info.Input = PromptInput.Crouch;
@@ -272,7 +337,12 @@ namespace TroUble.Player {
         }
 
         private void TickHold( float dt ) {
-            float duration = holding == HoldKind.Hide ? focusedSpot.SqueezeTime : focused.HoldTime;
+            if ( holding == HoldKind.Eat && !inventory.Has( eating ) ) { CancelHold(); return; }
+            float duration = holding switch {
+                HoldKind.Hide => focusedSpot.SqueezeTime,
+                HoldKind.Eat => eatTime,
+                _ => focused.HoldTime
+            };
             holdTimer += dt;
             float progress = duration > 0f ? Mathf.Clamp01( holdTimer / duration ) : 1f;
             interactProgress.Raise( progress );
@@ -281,6 +351,7 @@ namespace TroUble.Player {
             HoldKind done = holding;
             CancelHold();
             if ( done == HoldKind.Hide ) { EnterHide( focusedSpot ); }
+            else if ( done == HoldKind.Eat ) { Eat( eating ); }
             else { Use( focused ); }
         }
 

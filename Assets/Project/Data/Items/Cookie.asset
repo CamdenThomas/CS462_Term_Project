@@ -16,5 +16,8 @@ MonoBehaviour:
   <DisplayName>k__BackingField: Cookie
   <Icon>k__BackingField: {fileID: 0}
   <IsContraband>k__BackingField: 1
+  <Small>k__BackingField: 1
+  <Smears>k__BackingField: 1
+  <ClearsOvernight>k__BackingField: 0
   <HungerRelief>k__BackingField: 20
   <BoredomRelief>k__BackingField: 25
