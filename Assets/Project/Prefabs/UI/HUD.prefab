@@ -492,6 +492,7 @@ GameObject:
   - component: {fileID: 6588186878798189127}
   - component: {fileID: 5132988509589941827}
   - component: {fileID: 4221090066121858034}
+  - component: {fileID: 3635211655072335712}
   m_Layer: 5
   m_Name: HUD
   m_TagString: Untagged
@@ -595,6 +596,22 @@ MonoBehaviour:
   meterLowColor: {r: 0.85490197, g: 0.14509805, b: 0.11372549, a: 1}
   lowThreshold: 0.25
   previewSuspicion: 38.7
+--- !u!114 &3635211655072335712
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2713810970795956508}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 721cec47b7c81436d85f5da3d3b770f7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TroUble.UI::TroUble.UI.HideDuringWakeUp
+  showCard: {fileID: 11400000, guid: 0855dd357c2784f17aa69ea77ccffa77, type: 2}
+  cardClosed: {fileID: 11400000, guid: 9802c8039c1c7441a9c6cefe817985da, type: 2}
+  targets: []
+  fadeBackTime: 0.5
 --- !u!1 &3116523924243880298
 GameObject:
   m_ObjectHideFlags: 0

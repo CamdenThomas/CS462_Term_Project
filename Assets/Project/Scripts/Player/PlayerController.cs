@@ -25,6 +25,13 @@ namespace TroUble.Player {
         [SerializeField] private float standEye = 1.1f;
         [SerializeField] private float crouchEye = 0.7f;
 
+        [Header( "Bed" )]
+        [Tooltip( "Lying on your back: how far up and down you can look (negative is up)." )]
+        [SerializeField] private float lyingPitchMin = -85f;
+        [SerializeField] private float lyingPitchMax = 10f;
+        [Tooltip( "Seconds the eyes take to rise from the pillow to standing height when you get up." )]
+        [SerializeField] private float getUpTime = 0.7f;
+
         private CharacterController body;
         private Vector2 moveInput;
         private bool sprintHeld;
@@ -74,6 +81,8 @@ namespace TroUble.Player {
             }
             UpdateMode();
             if ( hidden ) { return; }
+            // Still getting up: the eyes are on their way to standing height, so the feet wait.
+            if ( look.IsBlending ) { Velocity = Vector3.zero; return; }
             ApplyMovement( Time.deltaTime );
         }
 
@@ -125,6 +134,7 @@ namespace TroUble.Player {
             float eye = crouched ? crouchEye : standEye;
             transform.position = hide ? spot.position - Vector3.up * eye : spot.position;
             transform.rotation = Quaternion.Euler( 0f, spot.eulerAngles.y, 0f );
+            look.ResetPitchRange();
             look.SetPitch( 0f );
             body.enabled = !hide;
             verticalSpeed = 0f;
@@ -143,15 +153,23 @@ namespace TroUble.Player {
             float eye = crouched ? crouchEye : standEye;
             transform.position = eyes.position - Vector3.up * eye;
             transform.rotation = Quaternion.Euler( 0f, eyes.eulerAngles.y, 0f );
+            // On your back you look up at the ceiling; you can glance down toward your feet but not into the mattress.
+            look.SetPitchRange( lyingPitchMin, lyingPitchMax );
             look.SetPitch( Mathf.DeltaAngle( 0f, eyes.eulerAngles.x ) );
             verticalSpeed = 0f;
             Velocity = Vector3.zero;
         }
 
-        public void GetUp() {
+        /// <summary>
+        /// Out of bed, standing beside it. Smooth: the eyes rise from the pillow instead of cutting (off for moves that
+        /// happen behind a black card, where nobody would see the glide).
+        /// </summary>
+        public void GetUp( bool smooth = true ) {
             if ( !lying ) { return; }
             lying = false;
+            Pose eyes = look.EyePose;
             PlaceAt( getUpPoint );
+            if ( smooth ) { look.BlendFrom( eyes, getUpTime ); }
             GotUp?.Invoke();
         }
 
@@ -160,6 +178,7 @@ namespace TroUble.Player {
             body.enabled = false;
             transform.position = spot.position;
             transform.rotation = Quaternion.Euler( 0f, spot.eulerAngles.y, 0f );
+            look.ResetPitchRange();
             look.SetPitch( 0f );
             body.enabled = !hidden && !lying;
             verticalSpeed = 0f;

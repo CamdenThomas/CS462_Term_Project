@@ -97,7 +97,10 @@ namespace TroUble.AI {
         [RuntimeInitializeOnLoadMethod( RuntimeInitializeLoadType.SubsystemRegistration )]
         private static void ResetStatics() { doors.Clear(); doorCenters.Clear(); }
 
+        private Light[] ownLights = System.Array.Empty<Light>();
+
         private void Awake() {
+            ownLights = GetComponentsInChildren<Light>( true );
             if ( schedule != null ) { entries.AddRange( schedule.Entries ); }
             entries.Sort( ( a, b ) => a.StartHour.CompareTo( b.StartHour ) );
         }
@@ -354,6 +357,9 @@ namespace TroUble.AI {
             if ( hidden == IsHidden && ( sleepingLump == null || sleepingLump.activeSelf == ( hidden && lump ) ) ) { return; }
             IsHidden = hidden;
             if ( visual != null ) { visual.SetActive( !hidden ); }
+            // Her own glow (the faint vision spill) goes with her: an away parent parked by the front door must not
+            // light it up all afternoon, and a sleeping one must not light the bedroom.
+            foreach ( Light l in ownLights ) { if ( l != null ) { l.enabled = !hidden; } }
             if ( bodyCollider != null ) { bodyCollider.enabled = !hidden; }
             perception.enabled = !hidden;
             if ( footsteps != null ) { footsteps.enabled = !hidden && !IsSitting; }

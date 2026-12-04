@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1d760b1d448d64aae9ad95d6cc3d197c, type: 3}
   m_Name: Lighting_Dawn
   m_EditorClassIdentifier: TroUble.Environment::TroUble.Environment.LightingPreset
-  sunElevation: 12
-  sunHeading: -64
+  sunElevation: 16
+  sunHeading: -88
   sunColor: {r: 1, g: 0.66, b: 0.6, a: 1}
   sunIntensity: 3.4
   ambientSky: {r: 0.5, g: 0.5, b: 0.62, a: 1}

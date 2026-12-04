@@ -4,5 +4,10 @@ namespace TroUble.Data {
     public struct CardInfo {
         public string Title;
         public string Body;
+        /// <summary>
+        /// The morning card: the player wakes up behind it. It goes black only long enough to put them in bed, then
+        /// clears to a dim overlay over the ceiling view, the alarm rings, and Use gets them up.
+        /// </summary>
+        public bool WakeUp;
     }
 }

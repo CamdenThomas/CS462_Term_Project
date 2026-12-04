@@ -323,7 +323,7 @@ namespace TroUble.Player {
         /// <summary>Out of any hiding spot and out of bed, standing (before being moved somewhere by the day).</summary>
         public void StandUp() {
             ExitHide();
-            GetUp();
+            controller.GetUp( false );
             CancelHold();
         }
 

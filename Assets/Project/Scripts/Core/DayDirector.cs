@@ -127,7 +127,7 @@ namespace TroUble.Core {
             wantsSleep = false;
             leftForSchool = false;
 
-            // ---- Morning: wake up in bed ----
+            // ---- Morning: wake up in bed, looking at the ceiling, alarm going. Use gets you up. ----
             clock.Stop();
             clock.Set( day, plan.WakeHour );
             yield return Card( plan.DayName( day ).ToUpper(), MorningText(), () => {
@@ -136,7 +136,8 @@ namespace TroUble.Core {
                 RestockContraband();
                 bed.PutIn( hands );
                 if ( yesterday != null ) { stats.NewMorning( SleepHours( yesterday ), yesterday.Grounded ); }
-            } );
+            }, wakeUp: true );
+            if ( hands.IsLyingDown ) { hands.GetUp(); }
             clock.Run();
 
             // The front door opens for school at 7:00. Miss the bus and Mom drives you.
@@ -190,9 +191,10 @@ namespace TroUble.Core {
         }
 
         // Shows a card, waits until it has gone black, does the behind-the-scenes work, then waits for the player.
-        private IEnumerator Card( string title, string body, System.Action whileBlack ) {
+        // A wake-up card only stays black for a moment, then shows the room through a veil (see DayCardUI).
+        private IEnumerator Card( string title, string body, System.Action whileBlack, bool wakeUp = false ) {
             cardOpen = true;
-            showCard.Raise( new CardInfo { Title = title, Body = body } );
+            showCard.Raise( new CardInfo { Title = title, Body = body, WakeUp = wakeUp } );
             yield return new WaitForSecondsRealtime( cardFade );
             whileBlack?.Invoke();
             while ( cardOpen ) { yield return null; }
@@ -318,7 +320,7 @@ namespace TroUble.Core {
         // ---- Words ----
 
         private string MorningText() {
-            return $"{ClockTime.Format( plan.WakeHour )}. The alarm is going off.\n\n"
+            return $"{ClockTime.Format( plan.WakeHour )}. The alarm is going off.\n"
                 + $"The bus comes at {ClockTime.Format( plan.BusHour )}. Don't miss it.";
         }
 
