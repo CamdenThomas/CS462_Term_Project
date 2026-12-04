@@ -30,7 +30,9 @@ namespace TroUble.Data {
             Boot,       // Dad's work boots: a heavy heel thud into the floorboards, then the toe
             Sneaker,    // the kid's sneakers: a light soft pat
             Snore,      // loop: Dad asleep in front of the TV, a rattling breath in, a long breath out
-            Blips       // loop: a handheld game going: quick square-wave beeps and a bassline, small and tinny
+            Blips,      // loop: a handheld game going: quick square-wave beeps and a bassline, small and tinny
+            GasHiss,    // loop: an unlit gas burner left on, a thin steady hiss
+            Boom        // the house going up: a crack, a deep thump that rolls on, then things coming down
         }
 
         public const int Rate = 44100;
@@ -80,6 +82,8 @@ namespace TroUble.Data {
                 Kind.Sneaker => Sneaker( take ),
                 Kind.Snore => Snore(),
                 Kind.Blips => Blips(),
+                Kind.GasHiss => GasHiss(),
+                Kind.Boom => Boom(),
                 _ => ToyPiano( take )
             };
             Normalize( data, 0.9f );
@@ -554,6 +558,49 @@ namespace TroUble.Data {
                 d[i] = v;
             }
             LowPass( d, 5000f );
+            return d;
+        }
+
+        // Gas through a burner nobody lit: bright noise with the low end taken out, and a faint flutter.
+        private static float[] GasHiss() {
+            var rng = new System.Random( 9100 );
+            const float len = 3f;
+            float[] hi = Noise( rng, len, 1f, 9000f );
+            float[] lo = Noise( rng, len, 1f, 1800f );
+            float[] d = new float[hi.Length];
+            for ( int i = 0; i < d.Length; i++ ) {
+                float t = i / ( float ) Rate;
+                d[i] = ( hi[i] - 0.85f * lo[i] ) * ( 0.9f + 0.1f * S( 2f / len * 3f, t ) );
+            }
+            return d;
+        }
+
+        // A gas explosion heard from inside it: the crack, a thump that drops in pitch, a long low rumble, then
+        // glass and bits of house landing.
+        private static float[] Boom() {
+            var rng = new System.Random( 9200 );
+            const float len = 5f;
+            float[] d = new float[Samples( len )];
+            var rumble = new Resonator( 55f, 40f );
+            var body = new Resonator( 140f, 120f );
+            var glass = new Resonator( 3800f, 600f );
+            float lp = 0f, phase = 0f;
+            for ( int i = 0; i < d.Length; i++ ) {
+                float t = i / ( float ) Rate;
+                float n = R( rng ) * 2f - 1f;
+                float crack = t < 0.03f ? n * ( 1f - t / 0.03f ) : 0f;
+                // The thump: a sine falling from 70 Hz to 25 Hz.
+                float hz = Mathf.Lerp( 70f, 25f, Mathf.Clamp01( t / 0.8f ) );
+                phase += hz / Rate;
+                float thump = Mathf.Sin( 2f * Mathf.PI * phase ) * Mathf.Exp( -t * 1.6f );
+                lp += ( n - lp ) * 0.02f;
+                float roll = rumble.Run( n ) * 6f * Mathf.Exp( -t * 0.7f ) + body.Run( n ) * 2.5f * Mathf.Exp( -t * 2.5f );
+                // Debris: sparse ticks after the first half second, thinning out.
+                float tick = t > 0.5f && R( rng ) < 0.0009f * Mathf.Exp( -( t - 0.5f ) * 0.8f ) ? ( R( rng ) * 2f - 1f ) : 0f;
+                d[i] = crack * 1.2f + thump * 1.4f + roll + lp * 1.5f * Mathf.Exp( -t * 1.2f ) + glass.Run( tick ) * 4f
+                       + tick * 0.3f;
+                d[i] *= Mathf.Clamp01( ( len - t ) / 0.8f );
+            }
             return d;
         }
 

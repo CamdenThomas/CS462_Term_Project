@@ -6,14 +6,32 @@ The house is meant to look like a dated, lived-in 90s family home that has gone 
 
 | Menu | What it does |
 | --- | --- |
-| **TroUble > Art > Rebuild House Textures** | Repaints every wallpaper, floor, fabric, rug, stain, decal, painting, poster, door face and book spine PNG (`HouseTextures.cs`, `PhotoGen.cs`, `WallDecals.cs`, `WoodGen.cs`, `BookGen.cs`). |
-| **TroUble > Art > Dress House** | Applies them to the scene (`HouseDressing.cs`). It rebuilds the shell meshes with UVs in meters and the right wallpaper per room. It sets the materials, puts the panel faces on the doors and walnut on the trim, and fills the two bookcases. It also recreates `House_Greybox/Dressing`: carpets, curtains, hall art, stains, the railing cap, the closet marks, sun fading, outlets and the roof shadow cap. |
+| **TroUble > Art > Rebuild House Textures** | Repaints every wallpaper, floor, fabric, rug, stain, decal, painting, poster, door face and book spine PNG (`HouseTextures.cs`, `PhotoGen.cs`, `WallDecals.cs`, `WoodGen.cs`, `BookGen.cs`). It also repaints the can and box labels, the shower curtain, bath water, plush towel and the torn poster (`LabelGen.cs`). |
+| **TroUble > Art > Dress House** | Applies them to the scene (`HouseDressing.cs`). It rebuilds the shell meshes with UVs in meters and the right wallpaper per room. It sets the materials, puts the panel faces on the doors and walnut on the trim, and fills the two bookcases. It also recreates `House_Greybox/Dressing`: carpets, curtains, hall art, stains, the railing cap, the closet marks, sun fading, outlets, the roof shadow cap and the wood floor band over the front door. Then it runs the props pass (`HouseDressing.Props.cs`, shapes in `HouseDressing.Shapes.cs`), which models the things that were still greybox. |
 | **TroUble > Art > Audit House** | Lists corner notches, doors that swing into something, and coplanar faces that could flicker (`HouseAudit.cs`). It changes nothing. |
 | **TroUble > Art > Fix Corner Notches** | Fills the square gap left where two walls (or baseboards) meet at an L without overlapping. |
 | **TroUble > Art > Rebuild Bedding** | Rebuilds the mattresses, duvets and pillows. |
 | **TroUble > Art > Rebuild Drawings** | Repaints the five crayon drawings your desk leaves on the wall (`DrawingGen.cs`). |
 
-Dress House is safe to run again. It replaces `Dressing` and the bookcase `Contents`, and updates meshes in place, so prefabs and references keep working. Anything you place by hand under `Dressing` or a bookcase's `Contents` is lost when it runs, so put your own props elsewhere.
+Dress House is safe to run again. It replaces `Dressing`, the bookcase `Contents` and every `Model_*` child, and updates meshes in place, so prefabs and references keep working. Anything you place by hand under `Dressing`, a bookcase's or cabinet's `Contents`, or a `Model_*` object is lost when it runs, so put your own props elsewhere.
+
+### Props
+
+The props pass leaves the original greybox objects where they are, because their colliders, interactables and scripts still do the work. It does one of two things to each:
+
+- It turns off the greybox renderer and adds a `Model_<name>` child with the modeled version. This is used for the tub, taps, vanity, toilets, sinks, range, hood, counter top, trash can, couch, armchair, computer, office chair, CRT and console.
+- It gives the object's own mesh a new shape. This is used for the stove knobs and burners (the knob still turns when the gas is on), dirty plates, cookie boxes, the trash bag, pots, soil, clothes piles, the beanbag, shirts, coats, shoes, chair legs and backs, and the appliance bodies.
+
+Meshes are saved in `Art/Meshes/House/Props.asset`.
+
+What it adds:
+
+- **Kitchen cabinets:** these are full, and on purpose everything is in the wrong cabinet. Glasses sit where the plates go and cans are under the sink. Pans are in an upper cabinet. The flatware is dumped loose in the bottom of the west cabinets beside an empty organizer.
+- **Brother's room:** the space poster is torn in half on purpose. The left half is still taped to the west wall, away from the window, with a scrap left under the top-right tape. The other half is balled up on the floor.
+- **Door clearance:** any kitchen cabinet door that would swing into a wall or the stove's knobs is set to open less (90 rather than 95).
+- **Plants:** any plant whose leaves reach into a wall is slid out, and its fronds are narrowed if the gap is too small.
+
+The range's knobs are also the gas-leak distraction. `Furn_Stove/StoveControls` has `StoveDistraction.cs`, which leads to the first ending, "Up In Smoke" (`Data/Endings/Ending_GasLeak.asset`, shown by `EndingScreen.cs`). Don't move or remove `Knob_1` or `Burner_1`: the distraction turns them.
 
 After moving walls, doors or furniture, run Audit House. It should report 0 corner notches and 0 door swings. The coplanar list will never be empty: hidden contact faces and the window mullions against the sky panes are expected.
 
@@ -25,7 +43,7 @@ After moving walls, doors or furniture, run Audit House. It should report 0 corn
 
 ## Room styles
 
-Wallpaper is set per room in the `Rooms` table at the top of `HouseDressing.cs`. Wallpapers have no strip seams, except in the laundry and the two bathrooms.
+Wallpaper is set per room in the `Rooms` table at the top of `HouseDressing.cs`. Wallpapers have no strip seams, except in the laundry and the half bath.
 
 | Room | Look |
 | --- | --- |
@@ -36,13 +54,15 @@ Wallpaper is set per room in the `Rooms` table at the top of `HouseDressing.cs`.
 | Your room | Stars and moons, balloon border |
 | Your closet | The previous owners' paper: faded harvest gold and avocado |
 | Brother's room | Navy and red tartan, sports-pennant border |
-| Bathroom and half bath | Pink tile |
-| Study, laundry | Plain paint |
+| Bathroom and half bath | Pink tile. The upstairs bathroom's paper above the tile has no seams (`WP_BathUp`). |
+| Study | Hunter green with a gold trellis, a mallard and cattail border at the chair rail (`WP_Study`) |
+| Laundry | Plain paint |
 
 Woods:
 
 - Kitchen and bathroom cabinets are honey oak, with cathedral-arch doors (flat panels on the short ones).
-- Room doors, the front door, door casings, baseboards and the stair railing cap are dark walnut. The room doors are six-panel.
+- Room doors, the front door, door casings and baseboards are dark walnut. The room doors are six-panel.
+- The stairwell railing wall carries the floral paper, with a painted sage cap rather than wood.
 
 Cabinet and room doors hinge on their face, like real doors. Room doors open 90 degrees, cabinet doors 95.
 

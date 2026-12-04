@@ -22,7 +22,7 @@ namespace TroUble.EditorTools {
     ///     water stains, drip marks, sun-faded halos round the windows and darker patches where furniture stood, outlets,
     ///     a walnut cap on the stair railing, the pencil height marks and torn paper in your closet, and the bookcases.
     /// </summary>
-    public static class HouseDressing {
+    public static partial class HouseDressing {
         const string Tex = HouseTextures.Dir, CC0 = "Assets/Project/DriveAssets/Textures/CC0/", Mat = "Assets/Project/Art/Materials/", HMat = Mat + "House/";
         const string MeshDir = "Assets/Project/Art/Meshes/House/";
         const string ShellAsset = MeshDir + "HouseShell.asset", BoxAsset = MeshDir + "BoxUV.asset", DressAsset = MeshDir + "Dressing.asset";
@@ -47,12 +47,12 @@ namespace TroUble.EditorTools {
             R( "WalkIn", 1, 0f, 2.2f, 3.4f, 5f, "Paint_Closet" ),
             R( "Parents", 1, 0f, 5.3f, 0f, 5f, "WP_Parents" ),
             R( "Landing", 1, 5.3f, 8.5f, 0f, 5f, "WP_Living" ),
-            R( "Study", 1, 8.5f, 12f, 0f, 5f, "Paint_Study" ),
+            R( "Study", 1, 8.5f, 12f, 0f, 5f, "WP_Study" ),
             R( "YourCloset", 1, 0f, 1.8f, 5f, 6.4f, "WP_Closet" ),
             R( "Yours", 1, 0f, 4.5f, 5f, 10f, "WP_Yours" ),
             R( "Hall", 1, 4.5f, 12f, 5f, 6.4f, "WP_Living" ),
             R( "Brother", 1, 4.5f, 8.5f, 6.4f, 10f, "WP_Brother" ),
-            R( "Bath", 1, 8.5f, 12f, 6.4f, 10f, "WP_Bath" ),
+            R( "Bath", 1, 8.5f, 12f, 6.4f, 10f, "WP_BathUp" ),
         };
         static Room R( string n, int f, float x0, float x1, float z0, float z1, string s ) => new() { Name = n, Floor = f, R = Rect.MinMaxRect( x0, z0, x1, z1 ), Style = s };
 
@@ -102,6 +102,8 @@ namespace TroUble.EditorTools {
             ShadowCap( dress );
             Shelves( root );
             Boxes( root );
+            FloorBand( root, dress );
+            Props( root, dress );
             AssetDatabase.SaveAssets();
         }
 
@@ -171,6 +173,10 @@ namespace TroUble.EditorTools {
 
         internal static Material Existing( string name ) {
             var m = AssetDatabase.LoadAssetAtPath<Material>( Mat + name + ".mat" );
+            if ( m == null ) {
+                string guid = AssetDatabase.FindAssets( name + " t:Material", new[] { "Assets/Project/Art" } ).FirstOrDefault( g => System.IO.Path.GetFileNameWithoutExtension( AssetDatabase.GUIDToAssetPath( g ) ) == name );
+                if ( guid != null ) { m = AssetDatabase.LoadAssetAtPath<Material>( AssetDatabase.GUIDToAssetPath( guid ) ); }
+            }
             if ( m == null ) { L( "MISSING material " + name ); }
             return m;
         }
@@ -227,9 +233,11 @@ namespace TroUble.EditorTools {
             styles.Clear(); made.Clear();
             Vector2 wall = new( 1f, 1f / HouseTextures.WallH );
             // Walls: about as bright as the old flat walls (lum ~0.47), a little lower so the paper reads.
-            foreach ( string wp in new[] { "WP_Living", "WP_Kitchen", "WP_Dining", "WP_Parents", "WP_Yours", "WP_Bath", "WP_Brother", "WP_Closet" } ) {
-                styles[wp] = Dress( New( "MH_" + wp ), Tex + wp + ".png", wall, lum: wp == "WP_Closet" ? 0.38f : 0.44f, smooth: wp == "WP_Bath" ? 0.3f : 0.1f, bump: 0.6f );
+            foreach ( string wp in new[] { "WP_Living", "WP_Kitchen", "WP_Dining", "WP_Parents", "WP_Yours", "WP_Bath", "WP_BathUp", "WP_Brother", "WP_Closet" } ) {
+                styles[wp] = Dress( New( "MH_" + wp ), Tex + wp + ".png", wall, lum: wp == "WP_Closet" ? 0.38f : 0.44f, smooth: wp.StartsWith( "WP_Bath" ) ? 0.3f : 0.1f, bump: 0.6f );
             }
+            // The study's hunter green stays dark (it's meant to be a gloomy den).
+            styles["WP_Study"] = Dress( New( "MH_WP_Study" ), Tex + "WP_Study.png", wall, lum: 0.26f, smooth: 0.15f, bump: 0.6f );
             // The living room paper's two stairwell versions, exactly as bright, so they read as one paper.
             Color livingBase = styles["WP_Living"].GetColor( "_BaseColor" );
             styles["WP_LivingLow"] = Dress( New( "MH_WP_LivingLow" ), Tex + "WP_LivingLow.png", wall, smooth: 0.1f, bump: 0.6f );
@@ -270,6 +278,8 @@ namespace TroUble.EditorTools {
             made["CabinetShort"] = Dress( New( "MH_CabinetDoor_Short" ), Tex + "Door_CabinetShort.png", Vector2.one, honey, smooth: 0.38f, bump: 1f );
             Dress( Existing( "M_Wood_Door" ), Tex + "Door_SixPanel.png", Vector2.one, walnut, smooth: 0.4f, bump: 1f );
             Dress( Existing( "M_Door_Front" ), Tex + "Door_SixPanel.png", Vector2.one, walnut, smooth: 0.4f, bump: 1f );
+            Flat( "MH_RailCap", new Color( 0.5f, 0.52f, 0.44f ), 0.35f );   // the railing's cap, painted to go with the floral
+            made["RailCap"] = made["MH_RailCap"];
             made["Walnut"] = Dress( New( "MH_Trim_Walnut" ), WoodGen.Walnut, Vector2.one, walnut * 1.1f, smooth: 0.4f, bump: 0.5f, normal: CC0 + "Wood067_NormalGL.jpg" );
             // Fabrics take their pattern's own colors, at the old brightness.
             void Fabric( string name, string tex, float tile ) {
@@ -445,7 +455,7 @@ namespace TroUble.EditorTools {
                                 if ( Mathf.Abs( n.y ) > 0.5f ) { return styles["Edge"]; }
                                 float baseY = center.y < 2.7f ? 0f : 2.8f;
                                 return styles[StyleAt( new Vector3( center.x, baseY + 1.2f, center.z ) + n * 0.3f )];
-                            case "Rail": return Mathf.Abs( n.y ) > 0.5f ? made["Walnut"] : styles["WP_Living"];   // a papered half wall, wood on top
+                            case "Rail": return Mathf.Abs( n.y ) > 0.5f ? made["RailCap"] : styles["WP_LivingUpper"];   // a half wall papered in the floral alone
                             case "Ceil": return made["Ceiling"];
                             case "Slab": return n.y > 0.5f ? made["Wood"] : n.y < -0.5f ? made["Ceiling"] : made["Wood"];
                             default: return keep;
@@ -872,7 +882,7 @@ namespace TroUble.EditorTools {
             return g;
         }
 
-        // The half walls round the stairwell: a walnut cap, and baseboard on the landing side.
+        // The half walls round the stairwell: papered in the floral, a painted cap, and baseboard on the landing side.
         static void Railing( Transform root, Transform dress ) {
             var holder = new GameObject( "Railing" ).transform; holder.SetParent( dress, false );
             Transform rails = root.Find( "Floor1/Railings" );
@@ -884,8 +894,8 @@ namespace TroUble.EditorTools {
             // The two caps meet at the corner without overlapping (no flicker where they'd share a top).
             Bounds capE = new(); capE.SetMinMax( new Vector3( e.min.x - 0.02f, top, e.min.z - 0.02f ), new Vector3( s.max.x + 0.02f, top + 0.045f, e.max.z + 0.02f ) );
             Bounds capS = new(); capS.SetMinMax( new Vector3( s.min.x - 0.02f, top, capE.max.z ), new Vector3( s.max.x + 0.02f, top + 0.045f, s.max.z + 0.02f ) );
-            Block( holder, "Cap_OverEntry", capE, made["Walnut"] );
-            Block( holder, "Cap_OverStairs", capS, made["Walnut"] );
+            Block( holder, "Cap_OverEntry", capE, made["RailCap"] );
+            Block( holder, "Cap_OverStairs", capS, made["RailCap"] );
             // Baseboard on the landing side (the other sides look down into the stairwell).
             Bounds be = new(); be.SetMinMax( new Vector3( 5.375f, 2.8f, e.max.z ), new Vector3( s.min.x - 0.015f, 2.9f, e.max.z + 0.015f ) );
             Bounds bs = new(); bs.SetMinMax( new Vector3( s.min.x - 0.015f, 2.8f, e.max.z ), new Vector3( s.min.x, 2.9f, s.max.z ) );

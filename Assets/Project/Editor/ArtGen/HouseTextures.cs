@@ -29,6 +29,8 @@ namespace TroUble.EditorTools {
             Wall( "WP_Brother", Brother, 0.6f );
             Wall( "WP_Closet", Closet, 0.7f );
             Wall( "WP_Bath", Bath, 1.2f, seams: true );
+            Wall( "WP_BathUp", Bath, 1.2f );   // the upstairs bathroom: the same tile and paint, no seams
+            Wall( "WP_Study", Study, 0.6f );
             Wall( "WP_Paint", PaintWall, 0.4f, seams: true );
             Wall( "WP_PaintSmooth", PaintWall, 0.4f );
             // Floors and counters.
@@ -56,14 +58,15 @@ namespace TroUble.EditorTools {
             WallDecals.All( Dir );
             // Pictures, and the woods made from the CC0 scans.
             PhotoGen.All( Dir );
+            LabelGen.All( Dir );
             WoodGen.All( Dir );
             BookGen.Atlas( Dir );
             AssetDatabase.Refresh();
             foreach ( string p in AssetDatabase.FindAssets( "t:Texture2D", new[] { Dir.TrimEnd( '/' ) } ) ) {
                 string path = AssetDatabase.GUIDToAssetPath( p );
                 bool normal = path.EndsWith( "_N.png" );
-                bool alpha = path.Contains( "Stain_" ) || path.Contains( "Ghost_" ) || path.Contains( "Decal_" );
-                bool clamp = alpha || path.Contains( "Rug_" ) || path.Contains( "Doormat" ) || path.Contains( "Art_" ) || path.Contains( "Painting_" ) || path.Contains( "Poster_" ) || path.Contains( "Door_" ) || path.Contains( "Books" );
+                bool alpha = path.Contains( "Stain_" ) || path.Contains( "Ghost_" ) || path.Contains( "Decal_" ) || path.Contains( "_Torn" );
+                bool clamp = alpha || path.Contains( "Rug_" ) || path.Contains( "Doormat" ) || path.Contains( "Art_" ) || path.Contains( "Painting_" ) || path.Contains( "Poster_" ) || path.Contains( "Door_" ) || path.Contains( "Books" ) || path.Contains( "Labels_" );
                 Import( path, normal, clamp, alpha );
             }
         }
@@ -402,6 +405,83 @@ namespace TroUble.EditorTools {
             float mil = Mathf.Clamp01( Fbm( x, y, 0.05f, 41, 1f, 0f, 4 ) * 2.5f - 0.55f ) * Smooth( 2.15f, 2.58f, y ) * 0.6f;
             c = Over( c, new Color( 0.32f, 0.34f, 0.28f ), mil * 0.55f );
             return new Px( c * ( 1f + 0.03f * Fbm( x, y, 0.02f, 42, 1f, 0f, 2 ) ), 0f );
+        }
+
+        // Study: Dad's den paper. Hunter green with a thin gold trellis, a chair rail, and a border of mallards
+        // flying over the reeds at chair-rail height (stripes below).
+        static Px Study( float x, float y ) {
+            Color green = new( 0.11f, 0.23f, 0.16f ), gold = new( 0.72f, 0.6f, 0.32f ), cream = new( 0.86f, 0.81f, 0.66f );
+            if ( y < 0.84f ) {
+                // Below the rail: a darker green with gold hairlines every 5 cm.
+                float u = Frac( x / 0.05f ) * 0.05f;
+                Color c = green * ( Band( u, 0f, 0.025f, 0.0005f ) > 0.5f ? 0.82f : 0.92f );
+                c = Over( c, gold, 0.75f * Band( u, 0.0245f, 0.0258f, 0.0004f ) );
+                return new Px( c, 0.05f );
+            }
+            if ( y < 0.88f ) { return Rail( y, 0.84f, 0.88f, new Color( 0.3f, 0.19f, 0.1f ), x ); }
+            if ( y < 1.14f ) { return Ducks( x, y ); }
+            if ( y < 1.15f ) { return new Px( gold * 0.9f, 0.2f ); }
+            // Trellis: two sets of diagonal lines 12.5 cm apart (so it tiles across a 1 m strip), dots where they cross.
+            float a = Frac( ( x + y ) / 0.125f ) * 0.125f, b = Frac( ( x - y ) / 0.125f ) * 0.125f;
+            float da = Mathf.Min( a, 0.125f - a ) * 0.7071f, db = Mathf.Min( b, 0.125f - b ) * 0.7071f;
+            float line = Mathf.Max( 1f - Smooth( 0.0007f, 0.0017f, da ), 1f - Smooth( 0.0007f, 0.0017f, db ) );
+            float dot = 1f - Smooth( 0.003f, 0.0045f, Mathf.Sqrt( da * da + db * db ) );
+            Color t = green * ( 1f + 0.05f * Fbm( x, y, 0.03f, 81, 1f, 0f, 2 ) );
+            t = Over( t, gold, 0.7f * Mathf.Max( line, dot ) );
+            return new Px( t, 0.35f * Mathf.Max( line, dot ) );
+        }
+
+        // The border: cream, green rules, cattails, and mallards flying right, wings up and down in turn.
+        static Px Ducks( float x, float y ) {
+            Color cream = new( 0.86f, 0.8f, 0.64f ), green = new( 0.11f, 0.23f, 0.16f );
+            if ( y < 0.895f || y > 1.125f ) { return new Px( green, 0.1f ); }
+            Color c = cream * ( 1f + 0.04f * Fbm( x, y, 0.02f, 82, 1f, 0f, 2 ) );
+            float h = 0f;
+            // Reeds and cattails along the bottom.
+            for ( int k = 0; k < 9; k++ ) {
+                float rx = ( k + 0.3f * Hash( k, 1, 83 ) ) / 9f, top = 0.93f + 0.06f * Hash( k, 2, 83 );
+                float lean = ( Hash( k, 3, 83 ) - 0.5f ) * 0.08f;
+                float sx = rx + lean * ( y - 0.895f );
+                float stalk = ( y < top ? 1f : 0f ) * ( 1f - Smooth( 0.0006f, 0.0014f, Mathf.Abs( x - sx ) ) );
+                c = Over( c, new Color( 0.38f, 0.42f, 0.24f ), stalk );
+                if ( Hash( k, 4, 83 ) > 0.4f ) {
+                    float cat = Ellipse( new Vector2( x - sx - lean * ( top - y ), y - top - 0.008f ), 0.0035f, 0.011f, 0f );
+                    c = Over( c, new Color( 0.36f, 0.22f, 0.12f ), cat );
+                    h += cat * 0.3f;
+                }
+            }
+            // Three ducks to a meter.
+            float cx = ( Mathf.Floor( x * 3f ) + 0.5f ) / 3f;
+            int which = Mathf.FloorToInt( x * 3f ) & 1;
+            float cy = which == 0 ? 1.03f : 1.0f;
+            Vector2 d = new( x - cx, y - cy );
+            Color body = new( 0.56f, 0.5f, 0.42f ), breast = new( 0.45f, 0.24f, 0.14f ), head = new( 0.1f, 0.36f, 0.22f );
+            float bodyA = Ellipse( d, 0.046f, 0.016f, 0.08f );
+            c = Over( c, d.x > 0.018f ? breast : body, bodyA );
+            float tail = Ellipse( d - new Vector2( -0.05f, 0.002f ), 0.012f, 0.005f, 0.2f );
+            c = Over( c, new Color( 0.22f, 0.2f, 0.18f ), tail );
+            float neck = Ellipse( d - new Vector2( 0.048f, 0.008f ), 0.012f, 0.007f, 0.4f );
+            c = Over( c, head, neck );
+            float ring = Band( d.x, 0.039f, 0.042f, 0.0005f ) * Ellipse( d - new Vector2( 0.04f, 0.006f ), 0.006f, 0.008f, 0f );
+            c = Over( c, new Color( 0.92f, 0.9f, 0.84f ), ring );
+            float hd = Disc( d - new Vector2( 0.062f, 0.014f ), 0.011f );
+            c = Over( c, head, hd );
+            float bill = Ellipse( d - new Vector2( 0.077f, 0.011f ), 0.01f, 0.0035f, -0.15f );
+            c = Over( c, new Color( 0.86f, 0.7f, 0.22f ), bill );
+            c = Over( c, new Color( 0.05f, 0.05f, 0.05f ), Disc( d - new Vector2( 0.065f, 0.017f ), 0.0018f ) );
+            // The wing: raised on one duck, down on the next, with the blue patch.
+            float up = which == 0 ? 1f : -1f;
+            Vector2 wc = new( -0.004f, 0.026f * up );
+            float wing = Ellipse( d - wc, 0.038f, 0.011f, 0.75f * up );
+            c = Over( c, new Color( 0.5f, 0.45f, 0.37f ), wing );
+            float tips = Ellipse( d - wc - new Vector2( -0.016f, 0.017f * up ), 0.012f, 0.006f, 0.75f * up );
+            c = Over( c, new Color( 0.3f, 0.27f, 0.23f ), tips * wing );
+            float spec = Ellipse( d - new Vector2( 0.004f, 0.012f * up ), 0.009f, 0.0035f, 0.75f * up );
+            c = Over( c, new Color( 0.24f, 0.3f, 0.62f ), spec * wing );
+            h += ( bodyA + wing + hd ) * 0.3f;
+            // Thin rules top and bottom.
+            c = Over( c, new Color( 0.72f, 0.6f, 0.32f ), Band( y, 0.898f, 0.9f, 0.0004f ) + Band( y, 1.12f, 1.122f, 0.0004f ) );
+            return new Px( c, h );
         }
 
         // Plain paint (tinted per room): roller stipple, scuffs.

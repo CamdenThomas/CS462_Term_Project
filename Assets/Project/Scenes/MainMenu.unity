@@ -1106,9 +1106,9 @@ MonoBehaviour:
   - {fileID: 44191418}
   - {fileID: 1774001199}
   endings:
-  - endingName: Ending 1
+  - endingName: Up In Smoke
     sprite: {fileID: 2085278206193954203, guid: 2636dfb7d9513da4c8463fce150c37b7, type: 3}
-    hint: 
+    hint: Some things in the kitchen shouldn't be left on.
   - endingName: Ending 2
     sprite: {fileID: 2085278206193954203, guid: 2636dfb7d9513da4c8463fce150c37b7, type: 3}
     hint: 
