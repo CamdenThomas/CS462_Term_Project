@@ -62,6 +62,8 @@ namespace TroUble.Player {
         public IItemHolder Items => inventory;
         public bool IsHidden { get; private set; }
         public bool IsLyingDown => controller.IsLying;
+        public float BodyWidth => controller.BodyWidth;
+        public void LimitLook( float yawHalf, float up, float down ) { controller.LimitLook( yawHalf, up, down ); }
 
         /// <summary>
         /// True while the player is doing something a parent would mind: looking at something off limits from

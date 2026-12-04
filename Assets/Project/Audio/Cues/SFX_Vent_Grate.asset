@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0f2c498cbe514e439e5a63a2efa0d715, type: 3}
+  m_Name: SFX_Vent_Grate
+  m_EditorClassIdentifier: TroUble.Data::TroUble.Data.SfxCue
+  clips: []
+  standIn: 13
+  mixerGroup: {fileID: 8189590129874193334, guid: 2253acc95ab0ce1478de8a7d87f0e1f4, type: 2}
+  volume: {x: 0.55, y: 0.75}
+  pitch: {x: 0.92, y: 1.08}
+  spatialBlend: 1
+  maxDistance: 15
+  noiseRadius: 1.5

@@ -8,7 +8,8 @@ using TroUble.Interaction;
 namespace TroUble.Player {
     /// <summary>
     /// The thing in your hand, low and to the right of your view: a copy of its meshes (no colliders, no scripts),
-    /// shrunk to fit. Put this on an empty object under the camera where the hand is. It bobs a little as you walk.
+    /// shrunk to fit. Put this on an empty object under the camera where the hand is. It bobs a little as you walk,
+    /// and is put away while you're hidden or lying down.
     /// </summary>
     public class HeldItemView : MonoBehaviour {
         [SerializeField] private Inventory inventory;
@@ -34,6 +35,9 @@ namespace TroUble.Player {
 
         private void LateUpdate() {
             if ( shown == null || body == null ) { return; }
+            // Tucked in a vent or lying in bed, the hand isn't out in front of you.
+            bool away = body.Mode == MoveMode.Hidden;
+            if ( shown.activeSelf == away ) { shown.SetActive( !away ); }
             float speed = body.Velocity.magnitude;
             bobPhase += Time.deltaTime * speed * 4f;
             float k = Mathf.Clamp01( speed / 3f );

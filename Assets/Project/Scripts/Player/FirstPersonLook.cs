@@ -17,6 +17,7 @@ namespace TroUble.Player {
 
         private float pitch = 0f;
         private float minPitch, maxPitch;
+        private float yawCenter, yawHalf;      // yawHalf 0 = turn freely
 
         // A glide: from a world pose to wherever the pivot normally sits, over blendTime seconds.
         private Vector3 blendFromPosition;
@@ -44,7 +45,12 @@ namespace TroUble.Player {
             pitch -= mouseY;
             pitch = Mathf.Clamp( pitch, minPitch, maxPitch );
             pivot.localRotation = Quaternion.Euler( pitch, 0f, 0f );
-            transform.Rotate( Vector3.up * mouseX );
+            if ( yawHalf <= 0f ) {
+                transform.Rotate( Vector3.up * mouseX );
+                return;
+            }
+            float off = Mathf.Clamp( Mathf.DeltaAngle( yawCenter, transform.eulerAngles.y ) + mouseX, -yawHalf, yawHalf );
+            transform.rotation = Quaternion.Euler( 0f, yawCenter + off, 0f );
         }
 
         // After everything else has moved the body this frame, ease the eyes from where they were toward their place.
@@ -83,9 +89,17 @@ namespace TroUble.Player {
             pitch = Mathf.Clamp( pitch, minPitch, maxPitch );
         }
 
+        /// <summary>Only allow turning this many degrees either side of center (peering out of a vent) until ResetPitchRange.</summary>
+        public void SetYawRange( float center, float halfAngle ) {
+            yawCenter = center;
+            yawHalf = Mathf.Max( 0f, halfAngle );
+        }
+
+        /// <summary>Look anywhere again: the full pitch range, and turning is free.</summary>
         public void ResetPitchRange() {
             minPitch = -pitchLimit;
             maxPitch = pitchLimit;
+            yawHalf = 0f;
         }
 
         /// <summary>Where the eyes are right now, in the world.</summary>

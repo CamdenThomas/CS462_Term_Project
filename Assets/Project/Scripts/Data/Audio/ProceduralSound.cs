@@ -20,7 +20,9 @@ namespace TroUble.Data {
             TickTock,   // loop: a wall clock, one tick a second
             TVMurmur,   // loop: grown-up TV, voices through a wall
             TVCartoon,  // loop: a cartoon left on, quicker voices over a little tune
-            ToyPiano    // a few notes of a battery toy running down; each take is a different, shorter run
+            ToyPiano,   // a few notes of a battery toy running down; each take is a different, shorter run
+            Duct,       // crawling into a sheet-metal duct: the metal pops under a knee, a scrape of clothes on it
+            Grate       // a vent cover lifted and set back: a light, tinny rattle
         }
 
         public const int Rate = 44100;
@@ -32,6 +34,8 @@ namespace TroUble.Data {
             Kind.Click => 2,
             Kind.Clunk => 2,
             Kind.ToyPiano => 6,
+            Kind.Duct => 3,
+            Kind.Grate => 3,
             Kind.None => 0,
             _ => 1
         };
@@ -54,6 +58,8 @@ namespace TroUble.Data {
                 Kind.TickTock => TickTock(),
                 Kind.TVMurmur => Murmur( 11, false ),
                 Kind.TVCartoon => Murmur( 23, true ),
+                Kind.Duct => Duct( take ),
+                Kind.Grate => Grate( take ),
                 _ => ToyPiano( take )
             };
             Normalize( data, 0.9f );
@@ -124,6 +130,56 @@ namespace TroUble.Data {
                 if ( t2 > 0f ) { knock += 0.5f * Mathf.Sin( 2f * Mathf.PI * 52f * t2 ) * Mathf.Exp( -t2 / 0.1f ); }
                 float noise = ( R( rng ) * 2f - 1f ) * Mathf.Exp( -t / 0.22f ) * ( 1f + 0.6f * Mathf.Sin( 2f * Mathf.PI * 23f * t ) );
                 d[i] = knock + 0.35f * rattle.Run( noise );
+            }
+            return d;
+        }
+
+        // Sheet metal under a knee: two or three "oil-can" pops (the panel snapping in and out, ringing at its few
+        // modes) over a dry scrape of cloth sliding along it.
+        private static float[] Duct( int take ) {
+            var rng = new System.Random( 5000 + take );
+            float len = 0.9f + 0.3f * R( rng );
+            float[] d = new float[Samples( len )];
+            var low = new Resonator( 170f + 40f * R( rng ), 35f );
+            var mid = new Resonator( 430f + 90f * R( rng ), 45f );
+            var high = new Resonator( 1150f + 250f * R( rng ), 70f );
+            var hiss = new Resonator( 2400f + 600f * R( rng ), 1400f );
+            int pops = 2 + ( take % 2 );
+            float[] at = new float[pops];
+            for ( int k = 0; k < pops; k++ ) { at[k] = 0.02f + ( len - 0.35f ) * ( k + R( rng ) * 0.6f ) / pops; }
+            for ( int i = 0; i < d.Length; i++ ) {
+                float t = i / ( float ) Rate;
+                float kick = 0f;
+                foreach ( float a in at ) {
+                    float u = t - a;
+                    if ( u >= 0f && u < 0.004f ) { kick += ( R( rng ) * 2f - 1f ) * ( 1f - u / 0.004f ); }
+                }
+                float scrapeEnv = Mathf.Clamp01( ( t - 0.08f ) / 0.15f ) * Mathf.Clamp01( ( len - t ) / 0.25f );
+                float scrape = ( R( rng ) * 2f - 1f ) * scrapeEnv * ( 0.6f + 0.4f * Mathf.Sin( 2f * Mathf.PI * 7f * t ) );
+                d[i] = low.Run( kick ) * 1.2f + mid.Run( kick ) * 0.9f + high.Run( kick ) * 0.5f + 0.06f * hiss.Run( scrape );
+            }
+            return d;
+        }
+
+        // A small grille lifted: quick light ticks of thin metal against the frame, ringing high and dying fast.
+        private static float[] Grate( int take ) {
+            var rng = new System.Random( 6000 + take );
+            float[] d = new float[Samples( 0.45f )];
+            var a = new Resonator( 1900f + 400f * R( rng ), 120f );
+            var b = new Resonator( 3600f + 700f * R( rng ), 200f );
+            var body = new Resonator( 620f + 120f * R( rng ), 90f );
+            int ticks = 3 + take;
+            float[] at = new float[ticks];
+            float tt = 0f;
+            for ( int k = 0; k < ticks; k++ ) { at[k] = tt; tt += 0.03f + 0.07f * R( rng ); }
+            for ( int i = 0; i < d.Length; i++ ) {
+                float t = i / ( float ) Rate;
+                float kick = 0f;
+                for ( int k = 0; k < ticks; k++ ) {
+                    float u = t - at[k];
+                    if ( u >= 0f && u < 0.002f ) { kick += ( R( rng ) * 2f - 1f ) * ( k == 0 ? 1f : 0.5f + 0.4f * R( rng ) ); }
+                }
+                d[i] = a.Run( kick ) + 0.6f * b.Run( kick ) + 0.8f * body.Run( kick );
             }
             return d;
         }

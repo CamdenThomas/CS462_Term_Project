@@ -4,15 +4,20 @@ using TroUble.Data;
 
 namespace TroUble.Interaction {
     /// <summary>
-    /// A secret spot for contraband (the shoebox in your room). Click with contraband in your hand to stash it, so a
-    /// parent who sees you sees nothing; click with an empty hand to take it back out. What is in here stays from day
-    /// to day. Later, a parent's room check can find it.
+    /// A secret spot for contraband (the shoebox in your room, a vent that holds one thing). Click with contraband in
+    /// your hand to stash it, so a parent who sees you sees nothing; click with an empty hand to take it back out.
+    /// What is in here stays from day to day. Later, a parent's room check can find it.
     /// </summary>
     public class Stash : MonoBehaviour, IInteractable, IItemHolder {
         [SerializeField] private int capacity = 3;
         [Tooltip( "Optional: shown while anything is in here." )]
         [SerializeField] private GameObject whileFull;
         [SerializeField] private SfxCue stashSound;
+        [Tooltip( "Only small things fit (a vent): anything bigger gets the Too Big prompt." )]
+        [SerializeField] private bool smallOnly = false;
+        [Tooltip( "{0} is the item: \"Stash {0}\", \"Hide {0} in the vent\"." )]
+        [SerializeField] private string stashPrompt = "Stash {0}";
+        [SerializeField] private string tooBigPrompt = "Too big to fit";
         [SerializeField] private List<ItemData> items = new();
 
         private IInteractor lastAsked;
@@ -22,7 +27,7 @@ namespace TroUble.Interaction {
         public string Prompt {
             get {
                 ItemData toStash = ContrabandOn( lastAsked );
-                if ( toStash != null ) { return $"Stash {toStash.DisplayName}"; }
+                if ( toStash != null ) { return TooBig( toStash ) ? tooBigPrompt : string.Format( stashPrompt, toStash.DisplayName ); }
                 return items.Count > 0 ? $"Take {items[^1].DisplayName}" : "";
             }
         }
@@ -33,14 +38,14 @@ namespace TroUble.Interaction {
 
         public bool CanInteract( IInteractor who ) {
             lastAsked = who;
-            if ( ContrabandOn( who ) != null ) { return items.Count < capacity; }
+            if ( ContrabandOn( who ) != null ) { return items.Count < capacity; }   // too big still shows, to say so
             return items.Count > 0 && !HandFull( who );
         }
 
         public void Interact( IInteractor who ) {
             ItemData toStash = ContrabandOn( who );
             if ( toStash != null ) {
-                if ( items.Count >= capacity || !who.Items.Remove( toStash ) ) { return; }
+                if ( TooBig( toStash ) || items.Count >= capacity || !who.Items.Remove( toStash ) ) { return; }
                 Add( toStash );
             } else if ( items.Count > 0 ) {
                 ItemData item = items[^1];
@@ -64,6 +69,8 @@ namespace TroUble.Interaction {
         }
 
         public bool Has( ItemData item ) { return items.Contains( item ); }
+
+        private bool TooBig( ItemData item ) => smallOnly && !item.Small;
 
         // The contraband in the player's hand (what's in their pockets stays there).
         private static ItemData ContrabandOn( IInteractor who ) {

@@ -4,12 +4,14 @@ using TroUble.Data;
 namespace TroUble.Interaction {
     /// <summary>
     /// An item lying in the world. Taking it puts the item in your hand and hides this object; the hand shows a copy.
-    /// Dropping it puts this object down where you are. Restore sends it home (back in the jar, back in the can).
-    /// You can only take it with an empty hand.
+    /// Dropping it puts this object down where you are. Restore sends it home (back in the jar, back in the can, or
+    /// into its home stash: the brother's candy goes back in his vent). You can only take it with an empty hand.
     /// </summary>
     public class ItemPickup : MonoBehaviour, IInteractable {
         [SerializeField] private ItemData item;
         [SerializeField] private SfxCue pickupSound;    // optional
+        [Tooltip( "Optional: where this lives when restored (the brother's vent), instead of lying at its first pose." )]
+        [SerializeField] private Stash homeStash;
 
         private bool collected;
         private IInteractor lastAsked;
@@ -55,6 +57,12 @@ namespace TroUble.Interaction {
         public void Restore() {
             RememberHome();
             collected = false;
+            if ( homeStash != null ) {
+                // It lives in a stash: put away, the stash holds it, and this object waits hidden for someone to drop it.
+                gameObject.SetActive( false );
+                if ( !homeStash.Has( item ) ) { homeStash.Add( item ); }
+                return;
+            }
             transform.SetParent( homeParent, false );
             transform.SetLocalPositionAndRotation( homePosition, homeRotation );
             gameObject.SetActive( true );

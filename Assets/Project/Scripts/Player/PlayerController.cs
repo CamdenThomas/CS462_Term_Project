@@ -24,6 +24,8 @@ namespace TroUble.Player {
         [SerializeField] private float crouchHeight = 0.8f;
         [SerializeField] private float standEye = 1.1f;
         [SerializeField] private float crouchEye = 0.7f;
+        [Tooltip( "Shoulder width: what has to fit through a vent. Grows with the stages (not yet)." )]
+        [SerializeField] private float bodyWidth = 0.3f;
 
         [Header( "Bed" )]
         [Tooltip( "Lying on your back: how far up and down you can look (negative is up)." )]
@@ -46,6 +48,8 @@ namespace TroUble.Player {
         public MoveMode Mode { get; private set; }
         public Vector3 Velocity { get; private set; }
         public bool IsLying => lying;
+        /// <summary>Shoulder width in metres (what a vent has to fit). Growth will raise it.</summary>
+        public float BodyWidth { get => bodyWidth; set => bodyWidth = value; }
 
         /// <summary>Raised when the player gets out of bed, by moving or by GetUp.</summary>
         public event Action GotUp;
@@ -139,6 +143,15 @@ namespace TroUble.Player {
             body.enabled = !hide;
             verticalSpeed = 0f;
             Velocity = Vector3.zero;
+        }
+
+        /// <summary>
+        /// While hidden: only turn this many degrees either side of the way in, and look only this far up and down
+        /// (peering out through a grate). Climbing out frees the look again.
+        /// </summary>
+        public void LimitLook( float yawHalf, float up, float down ) {
+            look.SetYawRange( transform.eulerAngles.y, yawHalf );
+            look.SetPitchRange( -up, down );
         }
 
         /// <summary>
