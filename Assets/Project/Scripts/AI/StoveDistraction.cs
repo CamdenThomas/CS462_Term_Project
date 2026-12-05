@@ -11,9 +11,9 @@ namespace TroUble.AI {
     /// a few seconds and heads for the stove (past the sink) to turn it off, furious. If she walks by the sink or stove
     /// while it's on, she turns it off on the spot.
     /// On her own she always makes it: the fuse is her walk from wherever she is plus a margin. The house only goes up
-    /// if something else holds her up while the gas is on: once she's been busy with anything else (the cup, the tub, a
-    /// room check) for Held Up Fuse seconds of gas, that's it. That's an ending. Dad only comes if Mom isn't around at
-    /// all (out or asleep). Turning it back off yourself is always safe.
+    /// if something else holds her up long enough while the gas is on (the tub upstairs does; the cup, right there in
+    /// the kitchen, doesn't). That's an ending. Dad only comes if Mom isn't around at all (out or asleep). Turning it
+    /// back off yourself is always safe.
     /// </summary>
     public class StoveDistraction : Distraction, IInteractable {
         [Header( "Stove" )]
@@ -35,8 +35,6 @@ namespace TroUble.AI {
         [SerializeField] private Vector2 noticeRange = new( 3f, 6f );
         [Tooltip( "Free and this close to the stove (at the sink, say), she turns it off right away." )]
         [SerializeField] private float rightThere = 2.5f;
-        [Tooltip( "Seconds of gas while Mom is busy with something else (not the stove) before it goes up." )]
-        [SerializeField] private float heldUpFuse = 8f;
         [SerializeField] private EndingChannel endingReached;
         [SerializeField] private EndingData ending;
 
@@ -45,7 +43,6 @@ namespace TroUble.AI {
         private bool on;
         private bool sheTurnedItOff;
         private float fuse = float.PositiveInfinity;
-        private float heldUp;
 
         public string Prompt => on ? "Turn off the stove" : "Turn on the stove";
         public float HoldTime => 0f;
@@ -54,8 +51,6 @@ namespace TroUble.AI {
         /// <summary>Seconds of gas so far.</summary>
         public float Gas { get; private set; }
         public float Fuse => fuse;
-        /// <summary>Seconds of gas so far while Mom was busy with something else.</summary>
-        public float HeldUp => heldUp;
         public bool Exploded { get; private set; }
 
         private void Awake() {
@@ -85,7 +80,6 @@ namespace TroUble.AI {
             } else {
                 noticeDelay = Random.Range( noticeRange.x, Mathf.Max( noticeRange.x, noticeRange.y ) );
                 sheTurnedItOff = false;
-                heldUp = 0f;
                 fuse = FuseNow( noticeDelay );
                 if ( !Trigger() ) { return; }
             }
@@ -146,13 +140,8 @@ namespace TroUble.AI {
             if ( on ) {
                 Gas += Time.deltaTime;
                 if ( Gas >= fuse ) { Blow(); return; }
-                ParentAI mom = Mom;
-                // Something else has her: every second of that is a second she isn't coming.
-                if ( mom != null && mom.OnErrand && Responder != mom ) {
-                    heldUp += Time.deltaTime;
-                    if ( heldUp >= heldUpFuse ) { Blow(); return; }
-                }
                 // Passing the sink, she smells it straight away.
+                ParentAI mom = Mom;
                 if ( Responder == null && mom != null && mom.Available &&
                      Vector3.Distance( mom.transform.position, transform.position ) < rightThere ) { NoticeNow(); }
             } else {

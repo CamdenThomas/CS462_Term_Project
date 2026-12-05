@@ -957,8 +957,12 @@ namespace TroUble.EditorTools {
                     Vector3 across = alongX ? Vector3.right : Vector3.forward;
                     float hw = ( alongX ? o.size.x : o.size.z ) * 0.5f + 0.06f;
                     Vector3 beside = o.center + across * ( hw + 0.15f );
-                    if ( !Physics.Raycast( beside + into * 0.4f, -into, out RaycastHit hit, 0.6f, ~0, QueryTriggerInteraction.Ignore ) ) { L( "no wall by " + win.name ); continue; }
-                    float face = Vector3.Dot( hit.point, into );
+                    // Walls only: a cabinet or hood beside the window would leave the halo floating in the air.
+                    var hits = Physics.RaycastAll( beside + into * 0.6f, -into, 0.8f, ~0, QueryTriggerInteraction.Ignore ).Where( h => h.collider.name.StartsWith( "Wall" ) ).OrderBy( h => h.distance ).ToList();
+                    if ( hits.Count == 0 ) { L( "no wall by " + win.name ); continue; }
+                    float face = Vector3.Dot( hits[0].point, into );
+                    float skyBack = Vector3.Dot( o.center, into ) - Vector3.Dot( o.extents, new Vector3( Mathf.Abs( into.x ), Mathf.Abs( into.y ), Mathf.Abs( into.z ) ) );
+                    if ( Mathf.Abs( face - skyBack ) > 0.05f ) { L( "sun fade " + win.name + ": wall face " + ( face - skyBack ).ToString( "F2" ) + " from the window" ); }
                     Vector3 c = o.center + into * ( face - Vector3.Dot( o.center, into ) + 0.0025f );
                     var g = new GameObject( "Fade_" + win.name.Replace( "Window_", "" ) );
                     g.transform.SetParent( holder, false );

@@ -33,7 +33,7 @@ What it adds:
 - **Plants:** the leaves and stems are remodeled in the two plant prefabs themselves (`Prefabs/Level/Prop_Plant_Bush` and `Prop_Plant_Palm`): curved, folded blades with the `Leaf.png` texture. Any plant whose leaves reach into a wall or a set of blinds is slid out, and its fronds are narrowed if the gap is too small. The living-room palm goes on the far side of the TV, by the window.
 - **Cabinet contents:** anything that would poke through a cabinet's sides or door is slid back inside it, and the west counter is pulled out of the pantry wall.
 
-The range's knobs are also the gas-leak distraction. `Furn_Stove/StoveControls` has `StoveDistraction.cs`, which leads to the first ending, "Up In Smoke" (`Data/Endings/Ending_GasLeak.asset`, shown by `EndingScreen.cs`). Mom always gets there in time on her own. The house only goes up if she's kept busy with something else (the cup, the tub) for 8 seconds while the gas is on. Don't move or remove `Knob_1` or `Burner_1`: the distraction turns them.
+The range's knobs are also the gas-leak distraction. `Furn_Stove/StoveControls` has `StoveDistraction.cs`, which leads to the first ending, "Up In Smoke" (`Data/Endings/Ending_GasLeak.asset`, shown by `EndingScreen.cs`). Mom always gets there in time on her own. The house only goes up if something else keeps her busy long enough while the gas is on. The tub upstairs does that (she spends 20 s cleaning up); the cup in the kitchen (6 s) doesn't. Don't move or remove `Knob_1` or `Burner_1`: the distraction turns them.
 
 After moving walls, doors or furniture, run Audit House. It should report 0 corner notches and 0 door swings. The coplanar list will never be empty: hidden contact faces and the window mullions against the sky panes are expected.
 

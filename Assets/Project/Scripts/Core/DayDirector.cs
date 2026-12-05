@@ -317,7 +317,7 @@ namespace TroUble.Core {
         // ---- Words ----
 
         private string MorningText() {
-            return $"{ClockTime.Format( plan.WakeHour )}. The alarm is going off.\n"
+            return $"{ClockTime.Format( plan.WakeHour )}.\n"
                 + $"The bus comes at {ClockTime.Format( plan.BusHour )}. Don't miss it.";
         }
 
