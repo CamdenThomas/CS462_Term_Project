@@ -16,6 +16,12 @@ namespace TroUble.Player {
         [SerializeField] private HandsChannel handsChanged;
         [Tooltip( "The held copy is scaled so its biggest side is no more than this (metres)." )]
         [SerializeField] private float maxSize = 0.2f;
+        [Tooltip( "Anything bigger than this (a trash bag) isn't shrunk into your palm: it's carried low at your side, near full size." )]
+        [SerializeField] private float carriedOver = 0.3f;
+        [Tooltip( "A carried thing's biggest side (metres)." )]
+        [SerializeField] private float carriedSize = 0.45f;
+        [Tooltip( "Where a carried thing hangs, from the hand." )]
+        [SerializeField] private Vector3 carriedOffset = new( 0.04f, -0.34f, 0.16f );
         [SerializeField] private PlayerController body;
         [SerializeField] private float bobAmount = 0.008f;
 
@@ -87,12 +93,16 @@ namespace TroUble.Player {
                     if ( first ) { bounds = new Bounds( p, Vector3.zero ); first = false; } else { bounds.Encapsulate( p ); }
                 }
             }
-            // Centre it on the hand, shrink big things (a trash bag) to fit.
+            // Centre it on the hand and shrink it to fit. Big things (a trash bag) hang low at your side instead, near
+            // their real size, so you see the top of them at the bottom of the screen.
             float biggest = Mathf.Max( bounds.size.x, bounds.size.y, bounds.size.z );
-            float scale = biggest > maxSize ? maxSize / biggest : 1f;
+            bool carried = biggest > carriedOver;
+            float fit = carried ? carriedSize : maxSize;
+            float scale = biggest > fit ? fit / biggest : 1f;
             foreach ( Transform t in made ) { t.localPosition -= bounds.center; }
             root.transform.localScale = Vector3.one * scale;
-            root.transform.localRotation = Quaternion.Euler( -15f, -25f, 0f );
+            root.transform.localPosition = carried ? carriedOffset : Vector3.zero;
+            root.transform.localRotation = carried ? Quaternion.Euler( -6f, -10f, 4f ) : Quaternion.Euler( -15f, -25f, 0f );
             return root;
         }
 

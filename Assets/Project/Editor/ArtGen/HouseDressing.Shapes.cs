@@ -20,12 +20,39 @@ namespace TroUble.EditorTools {
 
         sealed class Parts {
             public readonly List<(Mesh mesh, Matrix4x4 m, Material mat)> L = new();
+            /// <summary>Where each thing added starts in L: a nested Parts (a can, a box) is one thing.</summary>
+            public readonly List<int> G = new();
             public void Add( Mesh mesh, Material mat, Vector3 pos ) => Add( mesh, mat, pos, Quaternion.identity );
             public void Add( Mesh mesh, Material mat, Vector3 pos, Quaternion rot, Vector3? scale = null ) {
                 if ( mesh == null || mat == null ) { L0( "null part " + ( mesh == null ? "mesh" : mesh.name ) + " " + ( mat == null ? "mat" : mat.name ) ); return; }
+                G.Add( L.Count );
                 L.Add( ( mesh, Matrix4x4.TRS( pos, rot, scale ?? Vector3.one ), mat ) );
             }
-            public void Add( Parts other, Matrix4x4 m ) { foreach ( var p in other.L ) { L.Add( ( p.mesh, m * p.m, p.mat ) ); } }
+            public void Add( Parts other, Matrix4x4 m ) {
+                if ( other.L.Count == 0 ) { return; }
+                G.Add( L.Count );
+                foreach ( var p in other.L ) { L.Add( ( p.mesh, m * p.m, p.mat ) ); }
+            }
+            /// <summary>The bounds of thing g (in these parts' space).</summary>
+            public Bounds GroupBounds( int g ) {
+                int a = G[g], b = g + 1 < G.Count ? G[g + 1] : L.Count;
+                Bounds r = default; bool first = true;
+                for ( int i = a; i < b; i++ ) {
+                    Bounds mb = L[i].mesh.bounds;
+                    for ( int k = 0; k < 8; k++ ) {
+                        Vector3 c = new( ( k & 1 ) == 0 ? mb.min.x : mb.max.x, ( k & 2 ) == 0 ? mb.min.y : mb.max.y, ( k & 4 ) == 0 ? mb.min.z : mb.max.z );
+                        Vector3 w = L[i].m.MultiplyPoint3x4( c );
+                        if ( first ) { r = new Bounds( w, Vector3.zero ); first = false; } else { r.Encapsulate( w ); }
+                    }
+                }
+                return r;
+            }
+            /// <summary>Slide thing g by d.</summary>
+            public void MoveGroup( int g, Vector3 d ) {
+                int a = G[g], b = g + 1 < G.Count ? G[g + 1] : L.Count;
+                var t = Matrix4x4.Translate( d );
+                for ( int i = a; i < b; i++ ) { var e = L[i]; L[i] = ( e.mesh, t * e.m, e.mat ); }
+            }
             public void Add( Parts other, Vector3 pos, Quaternion rot ) => Add( other, Matrix4x4.TRS( pos, rot, Vector3.one ) );
         }
         static void L0( string s ) => L( s );

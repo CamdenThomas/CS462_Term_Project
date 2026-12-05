@@ -40,10 +40,12 @@ namespace TroUble.EditorTools {
             HalfBath();
             Stove();
             KitchenSink();
+            FitWestCounter();
             Cabinets();
             TrashCan();
             Appliances();
             Plants();
+            Windows();
             Couch();
             Armchair();
             Study();
@@ -96,7 +98,7 @@ namespace TroUble.EditorTools {
             Flat( "MH_GreyPlastic", new Color( 0.2f, 0.2f, 0.22f ), 0.35f );
             Flat( "MH_OvenGlass", new Color( 0.02f, 0.02f, 0.025f ), 0.94f );
             Flat( "MH_ScreenOff", new Color( 0.04f, 0.06f, 0.06f ), 0.9f );
-            Flat( "MH_TrashBag", new Color( 0.025f, 0.025f, 0.03f ), 0.78f );
+            Flat( "MH_TrashBag", new Color( 0.03f, 0.03f, 0.035f ), 0.42f );
             Flat( "MH_Tin", new Color( 0.68f, 0.68f, 0.66f ), 0.55f, 0.85f );
             Flat( "MH_Tape", new Color( 0.72f, 0.62f, 0.42f ), 0.55f );
             Flat( "MH_Rubber", new Color( 0.82f, 0.8f, 0.76f ), 0.2f );
@@ -559,7 +561,7 @@ namespace TroUble.EditorTools {
                 p.Add( Mug( "MH_Porcelain", 120f ), new Vector3( -1.7f, 0.12f, 0.08f ), Quaternion.identity );
                 p.Add( Plates( 8 ), new Vector3( -1.84f, 0.51f, 0.0f ), Quaternion.identity );
                 p.Add( Bowls( 4 ), new Vector3( -1.58f, 0.51f, -0.03f ), Quaternion.identity );
-                Place( back.Find( "Hollow_Body_Left" ), "Contents", p );
+                Inside( back.Find( "Hollow_Body_Left" ), p );
                 // Lower back right (under the sink): cans and boxes on the floor, pans and plates on the shelf.
                 p = new Parts();
                 p.Add( Box( 0 ), new Vector3( -0.5f, 0.12f, -0.03f ), Quaternion.Euler( -90f, 8f, 0f ) * Quaternion.Euler( 0f, 0f, 0f ) );
@@ -576,7 +578,7 @@ namespace TroUble.EditorTools {
                 p.Add( Pan( 0.1f ), new Vector3( -0.16f, 0.556f, 0.01f ), Yaw( 160f ) );
                 p.Add( Lid( 0.09f ), new Vector3( 0.4f, 0.51f, -0.02f ), Quaternion.Euler( 0f, 0f, 0f ) );
                 p.Add( Bowls( 3 ), new Vector3( 0.42f, 0.54f, 0.0f ), Quaternion.identity );
-                Place( back.Find( "Hollow_Body_Right" ), "Contents", p );
+                Inside( back.Find( "Hollow_Body_Right" ), p );
             }
             // Upper left: the frying pan and a saucepan, where the plates should be.
             if ( upper != null ) {
@@ -584,7 +586,7 @@ namespace TroUble.EditorTools {
                 p.Add( Pan(), new Vector3( -1.86f, 0.02f, 0.01f ), Quaternion.identity );
                 p.Add( Saucepan(), new Vector3( -1.88f, 0.39f, 0.02f ), Yaw( 8f ) );
                 p.Add( Can( 3 ), new Vector3( -1.58f, 0.39f, -0.06f ), Yaw( 140f ) );
-                Place( upper.Find( "Hollow_Body_Left" ), "Contents", p );
+                Inside( upper.Find( "Hollow_Body_Left" ), p );
                 // Upper right: groceries on the bottom, bowls and the ladle and spatula above, two lonely glasses.
                 p = new Parts();
                 for ( int i = 0; i < 5; i++ ) { p.Add( Can( ( i * 5 + 2 ) % 8 ), new Vector3( 0.72f + i * 0.08f, 0.02f, 0.05f - ( i % 2 ) * 0.07f ), Yaw( i * 33f ) ); }
@@ -600,7 +602,7 @@ namespace TroUble.EditorTools {
                 p.Add( Glass( false ), new Vector3( 1.8f, 0.39f, 0.03f ), Quaternion.identity );
                 p.Add( Glass( true ), new Vector3( 1.9f, 0.39f, -0.04f ), Quaternion.identity );
                 p.Add( Box( 7 ), new Vector3( 1.62f, 0.39f, 0.05f ), Yaw( 4f ) );
-                Place( upper.Find( "Hollow_Body_Right" ), "Contents", p );
+                Inside( upper.Find( "Hollow_Body_Right" ), p );
                 // Over the fridge: dinner plates, mugs, a lid.
                 p = new Parts();
                 p.Add( Plates( 5 ), new Vector3( 2.44f, 0.42f, -0.02f ), Quaternion.identity );
@@ -609,7 +611,7 @@ namespace TroUble.EditorTools {
                 p.Add( Mug( "MH_Ceramic_Blue", 40f ), new Vector3( 2.38f, 0.59f, -0.05f ), Quaternion.identity );
                 p.Add( Mug( "MH_Mug_Brown", 260f ), new Vector3( 2.5f, 0.59f, 0.02f ), Quaternion.identity );
                 p.Add( Box( 4 ), new Vector3( 2.85f, 0.59f, -0.08f ), Quaternion.Euler( -90f, 0f, 0f ) );
-                Place( upper.Find( "Hollow_Body_OverFridge" ), "Contents", p );
+                Inside( upper.Find( "Hollow_Body_OverFridge" ), p );
             }
             // West run (fronts face +x): the flatware, dumped in the bottom of the end cabinets; pans and cans.
             if ( west != null ) {
@@ -634,7 +636,7 @@ namespace TroUble.EditorTools {
                 p.Add( Plates( 7 ), new Vector3( 0.03f, 0.51f, 1.05f ), Quaternion.identity );
                 p.Add( Mug( "MH_Porcelain", 90f ), new Vector3( 0.15f, 0.51f, 1.28f ), Quaternion.identity );
                 p.Add( Mug( "MH_Mug_Brown", 160f ), new Vector3( -0.08f, 0.51f, 1.29f ), Quaternion.identity );
-                Place( west.Find( "Hollow_Body" ), "Contents", p );
+                Inside( west.Find( "Hollow_Body" ), p );
             }
             // Island (fronts face +z): plates and glasses on the left, groceries and pans on the right.
             if ( island != null ) {
@@ -651,7 +653,7 @@ namespace TroUble.EditorTools {
                 p.Add( Pan(), new Vector3( 0.35f, 0.51f, 0.0f ), Yaw( 30f ) );
                 p.Add( Pan( 0.1f ), new Vector3( 0.36f, 0.556f, -0.02f ), Yaw( 200f ) );
                 p.Add( Saucepan(), new Vector3( 0.75f, 0.51f, -0.2f ), Yaw( 120f ) );
-                Place( island.Find( "Hollow_Body" ), "Contents", p );
+                Inside( island.Find( "Hollow_Body" ), p );
             }
             // Pantry: the old blocks out, printed boxes and cans in; a stack of plates and a pan that don't belong.
             if ( pantry != null ) {
@@ -683,6 +685,68 @@ namespace TroUble.EditorTools {
                 if ( b != null ) { var q = new Parts(); q.Add( Box( 6, 1.1f ), new Vector3( 0f, -b.localScale.y * 0.5f, 0f ), Yaw( 8f ) ); Swap( b, "SnackBox", q ); }
                 if ( pl != null ) { var q = new Parts(); q.Add( Plates( 1, 0.1f ), new Vector3( 0f, -0.01f, 0f ), Quaternion.identity ); Swap( pl, "CookiePlate", q ); }
             }
+        }
+
+        // Everything in a cabinet stays in it: each thing (a can, a stack of plates, a box lying down) is slid back inside
+        // the carcass if it pokes out through the front, a side or the back, and off any partition it straddles.
+        static void Inside( Transform host, Parts p ) {
+            if ( host == null ) { return; }
+            var walls = host.Cast<Transform>().Where( c => !c.name.StartsWith( "Model_" ) && !c.name.StartsWith( "Item_" ) && c.GetComponent<Renderer>() != null ).ToList();
+            if ( walls.Count == 0 ) { Place( host, "Contents", p ); return; }
+            Bounds Local( Transform t ) {
+                Bounds wb = t.GetComponent<Renderer>().bounds; Bounds lb = default; bool first = true;
+                for ( int k = 0; k < 8; k++ ) {
+                    Vector3 c = new( ( k & 1 ) == 0 ? wb.min.x : wb.max.x, ( k & 2 ) == 0 ? wb.min.y : wb.max.y, ( k & 4 ) == 0 ? wb.min.z : wb.max.z );
+                    Vector3 l = Vector3.Scale( host.InverseTransformPoint( c ), host.lossyScale );
+                    if ( first ) { lb = new Bounds( l, Vector3.zero ); first = false; } else { lb.Encapsulate( l ); }
+                }
+                return lb;
+            }
+            Bounds box = Local( walls[0] );
+            foreach ( var w in walls ) { box.Encapsulate( Local( w ) ); }
+            const float inset = 0.028f;
+            Vector3 lo = box.min + new Vector3( inset, 0f, inset ), hi = box.max - new Vector3( inset, 0f, inset );
+            var dividers = walls.Where( w => w.name.StartsWith( "Partition" ) ).Select( Local ).ToList();
+            int moved = 0;
+            for ( int g = 0; g < p.G.Count; g++ ) {
+                Bounds b = p.GroupBounds( g );
+                Vector3 d = Vector3.zero;
+                foreach ( int ax in new[] { 0, 2 } ) {
+                    if ( b.size[ax] >= hi[ax] - lo[ax] ) { d[ax] = ( lo[ax] + hi[ax] ) * 0.5f - b.center[ax]; continue; }
+                    if ( b.min[ax] < lo[ax] ) { d[ax] = lo[ax] - b.min[ax]; } else if ( b.max[ax] > hi[ax] ) { d[ax] = hi[ax] - b.max[ax]; }
+                }
+                b.center += d;
+                foreach ( var pb in dividers ) {
+                    int ax = pb.size.x < pb.size.z ? 0 : 2;
+                    if ( b.max.y < pb.min.y || b.min.y > pb.max.y ) { continue; }
+                    if ( b.max[ax] <= pb.min[ax] || b.min[ax] >= pb.max[ax] ) { continue; }
+                    float push = b.center[ax] < pb.center[ax] ? pb.min[ax] - 0.008f - b.max[ax] : pb.max[ax] + 0.008f - b.min[ax];
+                    d[ax] += push; b.center += ax == 0 ? new Vector3( push, 0f, 0f ) : new Vector3( 0f, 0f, push );
+                }
+                if ( d.sqrMagnitude > 1e-8f ) { p.MoveGroup( g, d ); moved++; }
+            }
+            if ( moved > 0 ) { L( "contents of " + host.parent.name + "/" + host.name + ": " + moved + " things slid back inside" ); }
+            Place( host, "Contents", p );
+        }
+
+        // The west run was 7 cm too long for its spot: its last cabinet ran into the pantry wall. Slide the whole run
+        // clear of it (the other end has room).
+        static void FitWestCounter() {
+            var west = F( "Kitchen", "Furn_Counter_West" );
+            var col = west != null ? west.GetComponent<BoxCollider>() : null;
+            if ( col == null ) { return; }
+            Physics.SyncTransforms();
+            float over = 0f;
+            foreach ( var w in Object.FindObjectsByType<BoxCollider>( FindObjectsInactive.Exclude ) ) {
+                if ( w == col || w.isTrigger || !w.name.StartsWith( "Wall" ) || w.transform.IsChildOf( west ) ) { continue; }
+                Bounds a = col.bounds, wb = w.bounds;
+                if ( wb.max.y < 0.2f || wb.min.x > a.max.x - 0.01f || wb.max.x < a.min.x + 0.15f ) { continue; }   // walls beside the run, not behind it
+                if ( wb.min.z < a.max.z && wb.min.z > a.center.z ) { over = Mathf.Max( over, a.max.z - wb.min.z + 0.004f ); }
+            }
+            if ( over <= 0f ) { return; }
+            west.position -= new Vector3( 0f, 0f, over );
+            Physics.SyncTransforms();
+            L( "west counter slid " + over.ToString( "F3" ) + " m off the pantry wall" );
         }
 
         // A cardboard box (size), tape down the middle; open flaps if asked.
@@ -792,31 +856,11 @@ namespace TroUble.EditorTools {
                     p.Add( Tube( new[] { new Vector3( -0.22f, 0.76f, -0.02f ), new Vector3( -0.21f, 0.76f, -0.05f ), new Vector3( 0.21f, 0.76f, -0.05f ), new Vector3( 0.22f, 0.76f, -0.02f ) }, 0.009f, 8 ), made["MH_Chrome"], Vector3.zero );
                     Place( dw, "Handle", p );
                 }
-                var toaster = back.Find( "Prop_Toaster" );
-                if ( toaster != null ) {
-                    Hide( toaster, "Body" );
-                    var p = new Parts();
-                    p.Add( Pillow( new Vector3( 0.24f, 0.17f, 0.16f ), 0.045f, new Vector3( 0.004f, 0f, 0.006f ), 6 ), made["MH_Chrome"], new Vector3( 0f, 0.09f, 0f ) );
-                    p.Add( RBox( new Vector3( 0.26f, 0.012f, 0.17f ), 0.005f ), made["MH_BlackPlastic"], new Vector3( 0f, 0.006f, 0f ) );
-                    p.Add( RBox( new Vector3( 0.025f, 0.014f, 0.03f ), 0.004f ), made["MH_BlackPlastic"], new Vector3( 0.125f, 0.12f, 0f ) );
-                    Place( toaster, "Body", p );
-                }
+                Toaster( back.Find( "Prop_Toaster" ) );
             }
             var west = F( "Kitchen", "Furn_Counter_West" );
-            var mw = west != null ? west.Find( "Prop_Microwave" ) : null;
-            if ( mw != null ) { Soften( mw.Find( "Body" ), 0.015f ); Soften( mw.Find( "Controls" ), 0.003f ); }
-            var wd = F( "Laundry", "Furn_WasherDryer" );
-            if ( wd != null ) {
-                foreach ( string half in new[] { "Washer", "Dryer" } ) {
-                    var h = wd.Find( half );
-                    if ( h == null ) { continue; }
-                    Soften( h.Find( "Body" ), 0.025f );
-                    Soften( h.Find( "Panel" ), 0.012f );
-                    var ring = h.Find( "DoorRing" ); var glass = h.Find( "DoorGlass" );
-                    if ( ring != null ) { var q = new Parts(); q.Add( S( "porthole", () => Lathe( new[] { 0.25f, -0.01f, 0.25f, 0.01f, 0.235f, 0.03f, 0.2f, 0.03f, 0.19f, 0.015f }, 40, false, 50f ) ), made["MH_Chrome"], Vector3.zero ); Swap( ring, "Porthole", q ); }
-                    if ( glass != null ) { var q = new Parts(); q.Add( S( "portglass", () => Lathe( new[] { 0.195f, 0f, 0.15f, 0.025f, 0f, 0.035f }, 40 ) ), made["MH_OvenGlass"], Vector3.zero ); Swap( glass, "PortGlass", q ); }
-                }
-            }
+            Microwave( west != null ? west.Find( "Prop_Microwave" ) : null );
+            WasherDryer( F( "Laundry", "Furn_WasherDryer" ) );
             var router = F( "Furn_StudyDesk", "Router" );
             Soften( router, 0.012f );
             var remote = F( "Furn_CoffeeTable", "Prop_TVRemote" );
@@ -826,8 +870,11 @@ namespace TroUble.EditorTools {
         // ---- Plants: terracotta pots on saucers, mounded soil; none of them through a wall ----
 
         static void Plants() {
-            var plants = F( "Furniture", "Plants" );
-            if ( plants == null ) { return; }
+            PlantLeaves();
+            MoveTVPlant();
+            // Every potted plant in the house: the ones under Furniture/Plants and any placed on their own.
+            var plants = rootT.GetComponentsInChildren<Transform>( true ).Where( t => t.Find( "Pot" ) != null && t.Find( "Foliage" ) != null ).ToList();
+            L( "plants " + plants.Count );
             foreach ( Transform pl in plants ) {
                 var pot = pl.Find( "Pot" ); var soil = pl.Find( "Soil" );
                 if ( pot != null ) {
@@ -846,6 +893,13 @@ namespace TroUble.EditorTools {
             // either side of the pot, shrink the fronds if they are wider than it, and slide the plant into it.
             Physics.SyncTransforms();
             var walls = Object.FindObjectsByType<BoxCollider>( FindObjectsInactive.Exclude ).Where( c => !c.isTrigger && c.name.StartsWith( "Wall" ) ).Select( c => c.bounds ).ToList();
+            // Blinds hang in front of a wall: leaves shouldn't go through those either.
+            foreach ( var bl in rootT.GetComponentsInChildren<Transform>( true ).Where( t => t.name == "Blinds" ) ) {
+                var rs = bl.GetComponentsInChildren<Renderer>( true );
+                if ( rs.Length == 0 ) { continue; }
+                Bounds bb = rs[0].bounds; foreach ( var r in rs ) { bb.Encapsulate( r.bounds ); }
+                walls.Add( bb );
+            }
             foreach ( Transform pl in plants ) {
                 var pot = pl.Find( "Pot" );
                 var foliage = pl.Find( "Foliage" );

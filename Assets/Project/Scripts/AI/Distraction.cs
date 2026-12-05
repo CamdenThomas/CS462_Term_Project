@@ -108,6 +108,11 @@ namespace TroUble.AI {
             return false;
         }
 
+        /// <summary>Someone's right there: skip the rest of the notice delay.</summary>
+        protected void NoticeNow() {
+            if ( Broken && Responder == null && waiting > 0f ) { waiting = 0f; }
+        }
+
         /// <summary>Nobody's coming for it after all (whoever minded has gone): quietly drop it, unfixed and uncounted.</summary>
         protected void Forget() {
             if ( !Broken || Responder != null ) { return; }

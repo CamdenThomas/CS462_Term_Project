@@ -20,7 +20,7 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 9b6de303a3c144201a842dbfbda0c978, type: 3}
   standIn: 1
   mixerGroup: {fileID: 8189590129874193334, guid: 2253acc95ab0ce1478de8a7d87f0e1f4, type: 2}
-  volume: {x: 0.8, y: 1}
+  volume: {x: 0.62, y: 0.78}
   pitch: {x: 0.94, y: 1.06}
   spatialBlend: 1
   maxDistance: 15

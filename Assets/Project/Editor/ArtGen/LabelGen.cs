@@ -21,6 +21,28 @@ namespace TroUble.EditorTools {
             Paint( dir + "Water.png", 512, 512, 1f, 1f, Water, 2.5f );
             Paint( dir + "Plush.png", 256, 256, 0.25f, 0.25f, Plush, 1.2f );
             TornPoster( dir + "Poster_Space.png", dir + "Poster_Space_Torn.png" );
+            Leaves( dir );
+        }
+
+        /// <summary>The houseplant leaf: across the blade (u) and from stalk to tip (v).</summary>
+        public static void Leaves( string dir ) { Paint( dir + "Leaf.png", 256, 512, 1f, 1f, Leaf, 0.5f ); }
+
+        // ---- A houseplant leaf: a pale midrib, side veins sweeping up toward the tip, mottled green ----
+
+        static Px Leaf( float x, float y ) {
+            float dx = x - 0.5f, ax = Mathf.Abs( dx );
+            float mid = Mathf.Exp( -( dx * dx ) / ( 0.0001f + 0.00012f * ( 1f - y ) ) );
+            float phase = ( y - ax * 0.9f ) * 16f;
+            float side = Mathf.Exp( -Mathf.Pow( Frac( phase ) - 0.5f, 2f ) / 0.004f ) * Smooth( 0.02f, 0.06f, ax ) * ( 1f - Smooth( 0.38f, 0.5f, ax ) );
+            float n = Fbm( x, y, 0.08f, 131, 1f, 1f, 4 );
+            float fine = Fbm( x, y, 0.015f, 137, 1f, 1f, 2 );
+            Color dark = new( 0.07f, 0.2f, 0.06f ), light = new( 0.16f, 0.36f, 0.11f );
+            Color c = Color.Lerp( dark, light, 0.35f + 0.5f * n + 0.15f * fine );
+            c = Color.Lerp( c, Mul( c, 0.8f ), Smooth( 0.35f, 0.5f, ax ) );                 // darker toward the edges
+            c = Color.Lerp( c, new Color( 0.24f, 0.42f, 0.15f ), side * 0.45f );
+            c = Color.Lerp( c, new Color( 0.48f, 0.6f, 0.3f ), mid * 0.85f );
+            c = Color.Lerp( c, new Color( 0.32f, 0.33f, 0.12f ), Smooth( 0.93f, 1f, y ) * 0.4f );   // a dry tip
+            return new Px( c, -mid * 0.6f - side * 0.25f + fine * 0.1f );
         }
 
         // ---- A 5x7 font ----
