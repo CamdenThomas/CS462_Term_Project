@@ -32,7 +32,9 @@ namespace TroUble.Data {
             Snore,      // loop: Dad asleep in front of the TV, a rattling breath in, a long breath out
             Blips,      // loop: a handheld game going: quick square-wave beeps and a bassline, small and tinny
             GasHiss,    // loop: an unlit gas burner left on, a thin steady hiss
-            Boom        // the house going up: a crack, a deep thump that rolls on, then things coming down
+            Boom,       // the house going up: a crack, a deep thump that rolls on, then things coming down
+            Zap,        // mains electricity where it shouldn't be: a fat pop, a crackling 60 Hz buzz, the power dying
+            Thud        // someone landing hard on the lawn: a whoosh of falling air, a heavy dull thump, a hedge rustle
         }
 
         public const int Rate = 44100;
@@ -84,6 +86,8 @@ namespace TroUble.Data {
                 Kind.Blips => Blips(),
                 Kind.GasHiss => GasHiss(),
                 Kind.Boom => Boom(),
+                Kind.Zap => Zap(),
+                Kind.Thud => Thud(),
                 _ => ToyPiano( take )
             };
             Normalize( data, 0.9f );
@@ -601,6 +605,65 @@ namespace TroUble.Data {
                        + tick * 0.3f;
                 d[i] *= Mathf.Clamp01( ( len - t ) / 0.8f );
             }
+            return d;
+        }
+
+        // Something electrical dropped in water: a sharp pop, then a buzzing arc (60 Hz and its harmonics, with
+        // crackle riding on it) that sags in pitch and cuts out as the breaker goes, and a last few spits.
+        private static float[] Zap() {
+            var rng = new System.Random( 9300 );
+            const float len = 2.4f;
+            float[] d = new float[Samples( len )];
+            var hiss = new Resonator( 3200f, 1800f );
+            float phase = 0f;
+            for ( int i = 0; i < d.Length; i++ ) {
+                float t = i / ( float ) Rate;
+                float n = R( rng ) * 2f - 1f;
+                float pop = t < 0.02f ? n * ( 1f - t / 0.02f ) * 0.5f : 0f;
+                // The arc: on for 1.4 s, sagging from 60 Hz toward 45 as the power gives out, with stutters.
+                float on = t < 1.4f ? 1f : 0f;
+                float stutter = R( rng ) < 0.002f ? 0f : 1f;
+                float hz = Mathf.Lerp( 60f, 45f, Mathf.Clamp01( t / 1.4f ) );
+                phase += hz / Rate;
+                float buzz = 0f;
+                for ( int h = 1; h <= 9; h += 2 ) { buzz += Mathf.Sin( 2f * Mathf.PI * phase * h ) / h; }
+                buzz = Mathf.Sign( buzz ) * Mathf.Pow( Mathf.Abs( buzz ), 0.5f );   // harsh, clipped
+                float crackle = R( rng ) < 0.02f ? n : 0f;
+                float arc = ( buzz * 0.5f + hiss.Run( crackle ) * 1.2f ) * on * stutter * ( 0.7f + 0.3f * S( 7f, t ) );
+                // After the breaker: a few dying spits.
+                float spit = t > 1.45f && R( rng ) < 0.0006f * Mathf.Exp( -( t - 1.45f ) * 2f ) ? n * 2f : 0f;
+                d[i] = pop + arc + hiss.Run( spit ) * 2.5f;
+            }
+            return d;
+        }
+
+        // A fall from an upstairs window, heard from the one falling: air rushing past, then a deep, dull body
+        // thump into grass (low, no ring), and the hedge settling around you.
+        private static float[] Thud() {
+            var rng = new System.Random( 9400 );
+            const float len = 2.6f, land = 0.9f;
+            float[] d = new float[Samples( len )];
+            var body = new Resonator( 75f, 60f );
+            var hedge = new Resonator( 2400f, 1500f );
+            float wind = 0f, phase = 0f;
+            for ( int i = 0; i < d.Length; i++ ) {
+                float t = i / ( float ) Rate;
+                float n = R( rng ) * 2f - 1f;
+                // The whoosh grows until you land, then stops dead.
+                wind += ( n - wind ) * 0.03f;
+                float whoosh = t < land ? wind * 9f * ( t / land ) * ( t / land ) : 0f;
+                float u = t - land;
+                float thump = 0f, rustle = 0f;
+                if ( u >= 0f ) {
+                    float hz = Mathf.Lerp( 90f, 40f, Mathf.Clamp01( u / 0.15f ) );
+                    phase += hz / Rate;
+                    thump = Mathf.Sin( 2f * Mathf.PI * phase ) * Mathf.Exp( -u * 9f ) * 1.6f
+                            + body.Run( u < 0.01f ? n : 0f ) * 0.08f;
+                    rustle = hedge.Run( R( rng ) < 0.05f * Mathf.Exp( -u * 2.5f ) ? n : 0f ) * 1.2f;
+                }
+                d[i] = whoosh + thump + rustle;
+            }
+            LowPass( d, 6000f );
             return d;
         }
 
