@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 04dc96e5c781a4b82b133a2235b2eedd, type: 3}
+  m_Name: Ending_Bleach
+  m_EditorClassIdentifier: TroUble.Data::TroUble.Data.EndingData
+  <Id>k__BackingField: bleach
+  <Title>k__BackingField: "Lemon Fresh"
+  <Description>k__BackingField: "It said LEMON FRESH right there on the label. One night in the hospital, one very long talk with a nurse, and now there's a child lock on every cabinet in the house. Poison Control knows Mom's voice."
+  <Hint>k__BackingField: "Not everything in the laundry room is for laundry."
+  <Card>k__BackingField: {fileID: 0}
+  <IsEarly>k__BackingField: 1
+  <Priority>k__BackingField: 0
+  <Conditions>k__BackingField: []

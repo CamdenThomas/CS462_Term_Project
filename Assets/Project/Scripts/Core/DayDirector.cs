@@ -19,6 +19,8 @@ namespace TroUble.Core {
     /// school, dinner). Getting caught costs Suspicion and Family Trust, takes your contraband, adds a chore and sends
     /// you to your room. Sitting down for dinner skips the clock past it (a card); skipping dinner looks suspicious.
     /// Full Suspicion means grounded: the day ends early. Out of energy, you pass out.
+    /// The week's story (a StoryWeek) is told on these same cards: beats add lines to them, and a beat with a
+    /// question opens the dialogue box once the card is closed. Answers set story flags that later beats check.
     /// </summary>
     public class DayDirector : MonoBehaviour {
         /// <summary>What happened today, for the school card and the recap.</summary>
@@ -68,6 +70,12 @@ namespace TroUble.Core {
         [Tooltip( "The dinner meal: how full it makes you." )]
         [SerializeField] private ItemData dinner;
 
+        [Header( "Story" )]
+        [Tooltip( "The week's story beats. Empty = no story, just the days." )]
+        [SerializeField] private StoryWeek story;
+        [SerializeField] private DialogueChannel showDialogue;
+        [SerializeField] private IntChannel dialogueChosen;
+
         [Header( "Start" )]
         [SerializeField] private int startDay = 0;
         [Tooltip( "Seconds a card takes to go black before the world is moved behind it." )]
@@ -85,6 +93,15 @@ namespace TroUble.Core {
         private bool handlingCatch;
         private bool atDinner;
 
+        // Story: flags set by beats and answers, beats already shown, questions waiting for their card to close.
+        private readonly HashSet<string> flags = new();
+        private readonly HashSet<string> shownBeats = new();
+        private readonly List<StoryBeat> pendingChoices = new();
+        private int chosenReply = -1;
+
+        /// <summary>For tests and debugging: the story flags set so far.</summary>
+        public IReadOnlyCollection<string> StoryFlags => flags;
+
         public DayLog Today => today;
 
         private void OnEnable() {
@@ -93,6 +110,7 @@ namespace TroUble.Core {
             leftHouse.Subscribe( OnLeftHouse );
             playerCaught.Subscribe( OnCaught );
             dinnerJoined.Subscribe( OnDinner );
+            if ( dialogueChosen != null ) { dialogueChosen.Subscribe( OnDialogueChosen ); }
             input.RestartPressed += Restart;
         }
 
@@ -102,6 +120,7 @@ namespace TroUble.Core {
             leftHouse.Unsubscribe( OnLeftHouse );
             playerCaught.Unsubscribe( OnCaught );
             dinnerJoined.Unsubscribe( OnDinner );
+            if ( dialogueChosen != null ) { dialogueChosen.Unsubscribe( OnDialogueChosen ); }
             input.RestartPressed -= Restart;
             Time.timeScale = 1f;
         }
@@ -130,7 +149,7 @@ namespace TroUble.Core {
             // ---- Morning: wake up in bed, looking at the ceiling, alarm going. Use gets you up. ----
             clock.Stop();
             clock.Set( day, plan.WakeHour );
-            yield return Card( plan.DayName( day ).ToUpper(), MorningText(), () => {
+            yield return Card( plan.DayName( day ).ToUpper(), WithStory( MorningText(), StoryMoment.Morning ), () => {
                 hands.StandUp();
                 ClearOvernightItems();
                 RestockContraband();
@@ -138,6 +157,7 @@ namespace TroUble.Core {
                 if ( yesterday != null ) { stats.NewMorning( SleepHours( yesterday ), yesterday.Grounded ); }
             }, wakeUp: true );
             if ( hands.IsLyingDown ) { hands.GetUp(); }
+            yield return AskStoryQuestions();
             clock.Run();
 
             // The front door opens for school at 7:00. Miss the bus and Mom drives you.
@@ -157,6 +177,7 @@ namespace TroUble.Core {
                 stats.BackFromSchool( plan.HomeHour - clock.Hour );
                 clock.Set( day, plan.HomeHour );
             } );
+            yield return AskStoryQuestions();
             clock.Run();
 
             // ---- After school, evening, night: until you sleep, pass out, or get grounded ----
@@ -188,6 +209,7 @@ namespace TroUble.Core {
 
             // ---- Recap ----
             yield return Card( $"{plan.DayName( day ).ToUpper()} IS OVER", RecapText( day ), null );
+            pendingChoices.Clear();   // no questions after the recap: the next morning is already coming
         }
 
         // Shows a card, waits until it has gone black, does the behind-the-scenes work, then waits for the player.
@@ -226,6 +248,7 @@ namespace TroUble.Core {
                 clock.Set( today.Day, end );
                 if ( dinner != null ) { itemEaten.Raise( dinner ); }
             } );
+            yield return AskStoryQuestions();
             atDinner = false;
         }
 
@@ -336,6 +359,8 @@ namespace TroUble.Core {
                 else { sb.AppendLine( "You were wide awake all day." ); }
             }
             if ( plan.SchoolFlavor.Count > 0 ) { sb.AppendLine( plan.SchoolFlavor[Random.Range( 0, plan.SchoolFlavor.Count )] ); }
+            string beats = StoryText( StoryMoment.School );
+            if ( beats.Length > 0 ) { sb.AppendLine().AppendLine( beats ); }
             sb.AppendLine();
             sb.Append( $"You get home at {ClockTime.Format( plan.HomeHour )}." );
             return sb.ToString();
@@ -345,6 +370,8 @@ namespace TroUble.Core {
             StringBuilder sb = new();
             sb.AppendLine( "Family dinner." );
             if ( plan.DinnerFlavor.Count > 0 ) { sb.AppendLine( plan.DinnerFlavor[Random.Range( 0, plan.DinnerFlavor.Count )] ); }
+            string beats = StoryText( StoryMoment.Dinner );
+            if ( beats.Length > 0 ) { sb.AppendLine().AppendLine( beats ); }
             sb.AppendLine();
             sb.Append( $"It's {ClockTime.Format( end )}. You're full." );
             return sb.ToString();
@@ -372,9 +399,102 @@ namespace TroUble.Core {
             if ( today.TimesCaught > 0 ) { sb.AppendLine( today.TimesCaught == 1 ? "Caught once." : $"Caught {today.TimesCaught} times." ); }
             if ( today.MissedDinner ) { sb.AppendLine( "You skipped family dinner. Mom noticed." ); }
             if ( today.WentToBedHungry ) { sb.AppendLine( "You went to bed hungry." ); }
+            string beats = StoryText( StoryMoment.Recap );
+            if ( beats.Length > 0 ) { sb.AppendLine().AppendLine( beats ); }
             sb.AppendLine();
             sb.Append( $"Tomorrow is {plan.DayName( day + 1 )}." );
             return sb.ToString();
+        }
+
+        // ---- Story ----
+
+        // A card's text with today's story beats for that moment underneath.
+        private string WithStory( string text, StoryMoment moment ) {
+            string beats = StoryText( moment );
+            return beats.Length > 0 ? $"{text}\n\n{beats}" : text;
+        }
+
+        // Every beat for today and this moment whose conditions pass, in the order they're listed. Showing a beat
+        // sets its flag and moves its traits; its question (if any) waits for AskStoryQuestions.
+        private string StoryText( StoryMoment moment ) {
+            if ( story == null || today == null ) { return string.Empty; }
+            StringBuilder sb = new();
+            foreach ( StoryBeat beat in story.Beats ) {
+                if ( beat == null || beat.Day != today.Day || beat.Moment != moment ) { continue; }
+                string key = string.IsNullOrEmpty( beat.Id ) ? $"{beat.Day}/{beat.Moment}/{beat.Text}" : beat.Id;
+                if ( shownBeats.Contains( key ) || !StoryConditionsPass( beat ) ) { continue; }
+                shownBeats.Add( key );
+                if ( !string.IsNullOrEmpty( beat.Text ) ) {
+                    if ( sb.Length > 0 ) { sb.AppendLine().AppendLine(); }
+                    sb.Append( beat.Text );
+                }
+                SetFlag( beat.SetsFlag );
+                stats.AddTraits( beat.TraitChanges );
+                if ( beat.HasChoice && moment != StoryMoment.Recap ) { pendingChoices.Add( beat ); }
+            }
+            return sb.ToString();
+        }
+
+        private bool StoryConditionsPass( StoryBeat beat ) {
+            if ( !StoryCheckPasses( beat.Check ) ) { return false; }
+            foreach ( TraitCondition need in beat.NeedsTraits ) {
+                int value = stats.Trait( need.Trait );
+                if ( need.Comparison == Comparison.AtLeast ? value < need.Value : value > need.Value ) { return false; }
+            }
+            foreach ( string flag in beat.RequiresFlags ) {
+                if ( !string.IsNullOrEmpty( flag ) && !flags.Contains( flag ) ) { return false; }
+            }
+            foreach ( string flag in beat.BlockedByFlags ) {
+                if ( !string.IsNullOrEmpty( flag ) && flags.Contains( flag ) ) { return false; }
+            }
+            return true;
+        }
+
+        private bool StoryCheckPasses( StoryCheck check ) {
+            return check switch {
+                StoryCheck.CaughtToday => today.TimesCaught > 0,
+                StoryCheck.NotCaughtToday => today.TimesCaught == 0,
+                StoryCheck.CaughtYesterday => yesterday != null && yesterday.TimesCaught > 0,
+                StoryCheck.NotCaughtYesterday => yesterday != null && yesterday.TimesCaught == 0,
+                StoryCheck.HomeworkDoneYesterday => yesterday != null && yesterday.HadHomework && yesterday.HomeworkDone,
+                StoryCheck.HomeworkMissedYesterday => yesterday != null && yesterday.HadHomework && !yesterday.HomeworkDone,
+                StoryCheck.GroundedYesterday => yesterday != null && yesterday.Grounded,
+                StoryCheck.MissedBusToday => today.MissedBus,
+                _ => true
+            };
+        }
+
+        private void SetFlag( string flag ) { if ( !string.IsNullOrEmpty( flag ) ) { flags.Add( flag ); } }
+
+        private void OnDialogueChosen( int index ) { chosenReply = index; }
+
+        // The questions from the card that just closed, one after another: ask, wait for the answer, apply it,
+        // show the reply. The dialogue box freezes the game while it's up.
+        private IEnumerator AskStoryQuestions() {
+            if ( showDialogue == null || dialogueChosen == null ) { pendingChoices.Clear(); yield break; }
+            while ( pendingChoices.Count > 0 ) {
+                StoryBeat beat = pendingChoices[0];
+                pendingChoices.RemoveAt( 0 );
+                StoryChoice choice = beat.Choice;
+                string[] replies = new string[choice.Options.Count];
+                for ( int i = 0; i < replies.Length; i++ ) { replies[i] = choice.Options[i].Text; }
+
+                chosenReply = -1;
+                showDialogue.Raise( new DialogueInfo { Speaker = choice.Speaker, Line = choice.Line, Options = replies } );
+                while ( chosenReply < 0 ) { yield return null; }
+                StoryOption picked = choice.Options[Mathf.Clamp( chosenReply, 0, replies.Length - 1 )];
+
+                SetFlag( picked.SetsFlag );
+                SetFlag( picked.AlsoSetsFlag );
+                stats.AddTraits( picked.TraitChanges );
+                if ( picked.Suspicion != 0f ) { stats.Add( MeterType.Suspicion, picked.Suspicion ); }
+
+                if ( !string.IsNullOrEmpty( picked.Reply ) ) {
+                    chosenReply = -1;
+                    showDialogue.Raise( new DialogueInfo { Speaker = choice.Speaker, Line = picked.Reply, Options = null } );
+                    while ( chosenReply < 0 ) { yield return null; }
+                }
+            }
         }
 
         // From falling asleep until the alarm the next morning.

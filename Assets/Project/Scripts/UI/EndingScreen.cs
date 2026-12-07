@@ -22,6 +22,12 @@ public class EndingScreen : MonoBehaviour
     [SerializeField] string menuSceneName = "MainMenu";
     [Tooltip("Ids of endings that start with an explosion.")]
     [SerializeField] List<string> explosive = new List<string> { "gas_leak" };
+    [Tooltip("Ids of endings that start with a short circuit: sparks, the lights strobing, then the power dies.")]
+    [SerializeField] List<string> electric = new List<string> { "hairdryer" };
+    [Tooltip("Ids of endings that start with a fall: the view tips over and drops, then a thud and black.")]
+    [SerializeField] List<string> falls = new List<string> { "window_fall" };
+    [Tooltip("Ids of endings that start woozy: the room sways and tints, then slowly goes dark.")]
+    [SerializeField] List<string> woozy = new List<string> { "bleach" };
 
     public static bool IsShowing { get; private set; }
     /// <summary>The ending that was reached, for tests.</summary>
@@ -93,6 +99,9 @@ public class EndingScreen : MonoBehaviour
             }
             if (cam != null) cam.localPosition = home;
         }
+        else if (electric.Contains(ending.Id)) yield return Electric();
+        else if (falls.Contains(ending.Id)) yield return Fall();
+        else if (woozy.Contains(ending.Id)) yield return Woozy();
         else
         {
             float t = 0f;
@@ -101,6 +110,98 @@ public class EndingScreen : MonoBehaviour
         cover.color = Color.black;
         yield return new WaitForSecondsRealtime(0.6f);
         ShowCard(ending, slot);
+    }
+
+    // A flat sound that keeps playing while everything else is paused under it.
+    void PlayOver(ProceduralSound.Kind kind)
+    {
+        var source = gameObject.AddComponent<AudioSource>();
+        source.clip = ProceduralSound.Get(kind);
+        source.spatialBlend = 0f;
+        source.ignoreListenerPause = true;
+        source.volume = 1f;
+        source.Play();
+        AudioListener.pause = true;
+    }
+
+    // Sparks: the screen strobes blue-white and black while the arc buzzes, the view jolts, then the power's gone.
+    IEnumerator Electric()
+    {
+        PlayOver(ProceduralSound.Kind.Zap);
+        Transform cam = Camera.main != null ? Camera.main.transform : null;
+        Vector3 home = cam != null ? cam.localPosition : Vector3.zero;
+        Color spark = new Color(0.75f, 0.85f, 1f, 0.9f), dim = new Color(0f, 0f, 0.05f, 0.85f);
+        float t = 0f, next = 0f;
+        bool lit = true;
+        while (t < 1.5f)
+        {
+            t += Time.unscaledDeltaTime;
+            if (t >= next)
+            {
+                lit = !lit;
+                next = t + Random.Range(0.03f, 0.12f);
+                cover.color = lit ? spark : dim;
+            }
+            if (cam != null) cam.localPosition = home + Random.insideUnitSphere * 0.05f;
+            yield return null;
+        }
+        if (cam != null) cam.localPosition = home;
+        cover.color = Color.black;   // the breaker
+        yield return new WaitForSecondsRealtime(0.5f);
+    }
+
+    // Out the window: the view pitches forward and rolls as it drops, the air rushes, and at the ground: black.
+    IEnumerator Fall()
+    {
+        PlayOver(ProceduralSound.Kind.Thud);   // the thump lands 0.9 s in
+        Transform cam = Camera.main != null ? Camera.main.transform : null;
+        Vector3 homePos = cam != null ? cam.localPosition : Vector3.zero;
+        Quaternion homeRot = cam != null ? cam.localRotation : Quaternion.identity;
+        const float drop = 0.9f;
+        float t = 0f;
+        while (t < drop)
+        {
+            t += Time.unscaledDeltaTime;
+            float u = Mathf.Clamp01(t / drop);
+            float e = u * u;   // speeding up
+            if (cam != null)
+            {
+                cam.localRotation = homeRot * Quaternion.Euler(70f * e, 0f, 25f * e);
+                cam.localPosition = homePos + Vector3.down * 3.5f * e;
+            }
+            cover.color = new Color(0f, 0f, 0f, 0.4f * e);
+            yield return null;
+        }
+        cover.color = Color.black;
+        // One hard jolt on impact, behind the black.
+        if (cam != null) { cam.localPosition = homePos; cam.localRotation = homeRot; }
+        yield return new WaitForSecondsRealtime(1.2f);
+    }
+
+    // Something you shouldn't have drunk: the room tilts back and forth, goes a sick green, and slowly fades out.
+    IEnumerator Woozy()
+    {
+        Transform cam = Camera.main != null ? Camera.main.transform : null;
+        Quaternion homeRot = cam != null ? cam.localRotation : Quaternion.identity;
+        Vector3 homePos = cam != null ? cam.localPosition : Vector3.zero;
+        Color sick = new Color(0.45f, 0.6f, 0.2f, 0.35f);
+        const float len = 3.2f;
+        float t = 0f;
+        while (t < len)
+        {
+            t += Time.unscaledDeltaTime;
+            float u = Mathf.Clamp01(t / len);
+            if (cam != null)
+            {
+                float sway = Mathf.Sin(t * 2.2f) * 12f * u;
+                cam.localRotation = homeRot * Quaternion.Euler(10f * u, 0f, sway);
+                cam.localPosition = homePos + Vector3.down * 0.9f * u * u;   // sinking to the floor
+            }
+            cover.color = u < 0.5f ? Color.Lerp(Color.clear, sick, u / 0.5f)
+                                   : Color.Lerp(sick, Color.black, (u - 0.5f) / 0.5f);
+            yield return null;
+        }
+        if (cam != null) { cam.localPosition = homePos; cam.localRotation = homeRot; }
     }
 
     void BuildCanvas()
