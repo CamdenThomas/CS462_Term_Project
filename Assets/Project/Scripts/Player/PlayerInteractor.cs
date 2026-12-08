@@ -78,6 +78,10 @@ namespace TroUble.Player {
         public IInteractable Focused => focused;
 
         private void OnEnable() {
+            // In a build the InputReader loads with the main menu, and its actions end up switched off by the
+            // time the house loads (the editor hides this: it rebuilds them on every Play). The player being here
+            // means gameplay is on, so make sure its keys are listening.
+            input.EnableGameplay();
             input.InteractStarted += OnUsePressed;
             input.InteractCanceled += OnUseReleased;
             input.CrouchChanged += OnCrouch;
