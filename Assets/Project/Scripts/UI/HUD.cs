@@ -42,11 +42,11 @@ public class HUD : MonoBehaviour
 
     void Start()
     {
-        int slot = PlayerPrefs.GetInt("ActiveSlot", 0);
+        int slot = SlotSaves.Active;
         if (SlotSaves.Exists(slot))
         {
             SlotData data = SlotSaves.Load(slot);
-            SetSuspicion(data.suspicion);
+            SetSuspicion(data.suspicionMeter);
         }
         else
         {

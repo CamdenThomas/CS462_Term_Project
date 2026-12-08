@@ -26,6 +26,7 @@ namespace TroUble.AI {
         public string Prompt => "Turn on the tap";
         public float HoldTime => 0f;
         public bool Running => target > 0f;
+        public override bool Going => Running;
 
         private void Awake() {
             Transform at = tap != null ? tap : transform;

@@ -12,7 +12,8 @@ The house is meant to look like a dated, lived-in 90s family home that has gone 
 | **TroUble > Art > Fix Corner Notches** | Fills the square gap left where two walls (or baseboards) meet at an L without overlapping. |
 | **TroUble > Art > Rebuild Bedding** | Rebuilds the mattresses, duvets and pillows. |
 | **TroUble > Art > Rebuild Drawings** | Repaints the five crayon drawings your desk leaves on the wall (`DrawingGen.cs`). |
-| **TroUble > Art > Rebuild Ending Pictures** | Repaints the pictures on the gallery's ending cards in `DriveAssets/UI/Endings` (`EndingArt.cs`). So far that's only Up In Smoke: the house at night with its roof on fire. The main menu's `GalleryPanel` points at it. |
+| **TroUble > Art > Rebuild Ending Pictures** | Repaints the pictures on the gallery's ending cards in `DriveAssets/UI/Endings` (`EndingArt.cs`): Up In Smoke (the house at night with its roof on fire), Lights Out (the whole street dark and the transformer sparking), Grounded. Literally. (your window boarded up in an X, crutches against the siding) and Lemon Fresh (the bleach jug in front of a hospital heart monitor: one beat, then flat). The main menu's `GalleryPanel` points at them; slots 5 and 6 are locked `???` placeholders. |
+| **TroUble > Art > Story Props** | Repaints the height marks by your closet door and the brother's door signs, and rebuilds the things the week's story changes (`HouseDressing.Story.cs`, also part of Dress House). Each has a `StoryFlagProp` that flips it behind a card when a story flag is set: the KEEP OUT / NO SNITCHES sign on the brother's door, and `Picture_Hall_3` swapped for a nail and a brighter square of wallpaper after you ask Dad about the pictures. |
 
 Dress House is safe to run again. It replaces `Dressing`, the bookcase `Contents` and every `Model_*` child, and updates meshes in place, so prefabs and references keep working. Anything you place by hand under `Dressing`, a bookcase's or cabinet's `Contents`, or a `Model_*` object is lost when it runs, so put your own props elsewhere.
 
@@ -84,7 +85,7 @@ These details are deliberate, so don't "fix" them:
   - **House at night**: one lit upstairs window with someone in it.
   - **Chair**: the chair's shadow has a person sitting in it.
 - The mantel clock on the living room bookcase is stopped at 3:17. A china figure on the study bookcase faces the wall.
-- Inside your closet, pencil height marks for you and your brother. Beside them, darker and newer, are the marks of a girl named ELLIE who never lived here. The names are constants at the top of `WallDecals.cs`.
+- On the bedroom wall just left of your closet door, faded pencil height marks for TOM and BEA, kids from before your family moved in, never painted over. Nobody ever added yours. Beside them, darker and newer, are the marks of a girl named ELLIE who never lived here. The names are constants at the top of `WallDecals.cs`.
 - A torn patch high in your closet shows an older pink rose paper underneath.
 
 ## Credits

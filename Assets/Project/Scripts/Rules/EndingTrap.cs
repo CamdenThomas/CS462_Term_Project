@@ -9,8 +9,9 @@ namespace TroUble.Rules {
     /// Something in the house that ends the game the moment you use it: the bleach on the dryer, your bedroom
     /// window, the hairdryer by the tub. Hold Use for Hold Time and the ending plays (EndingScreen does the rest:
     /// the effect for that ending, the card, the gallery unlock).
-    /// Optional: only while a distraction is going (the hairdryer only shows up once the tub is running), things that
-    /// vanish when it's used (the hairdryer drops out of sight into the water), a sound and a flash on the spot.
+    /// Optional: only while a distraction is going (the hairdryer sits on the tub's edge all along, but can only be
+    /// knocked in while the water's running), things that vanish when it's used (the hairdryer drops out of sight into
+    /// the water), a sound and a flash on the spot.
     /// Drop it on any object with a collider (Default or Interactable layer) to make a new ending.
     /// </summary>
     public class EndingTrap : MonoBehaviour, IPriorityInteractable {
@@ -23,7 +24,7 @@ namespace TroUble.Rules {
         [SerializeField] private EndingChannel endingReached;
 
         [Header( "Only while" )]
-        [Tooltip( "Optional: only usable while this is going (the tub filling). Empty = always." )]
+        [Tooltip( "Optional: only usable while this is going (the tub's water running). Empty = always." )]
         [SerializeField] private Distraction onlyWhileGoing;
 
         [Header( "When it happens" )]
@@ -43,7 +44,7 @@ namespace TroUble.Rules {
 
         public bool CanInteract( IInteractor who ) {
             if ( used || ending == null ) { return false; }
-            return onlyWhileGoing == null || onlyWhileGoing.Broken;
+            return onlyWhileGoing == null || onlyWhileGoing.Going;
         }
 
         public void Interact( IInteractor who ) {

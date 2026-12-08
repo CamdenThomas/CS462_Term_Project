@@ -5,8 +5,9 @@ using TroUble.Events;
 namespace TroUble.Interaction {
     /// <summary>
     /// Your place at the dinner table. From a little before DinnerHour until the window closes, the plate is out and
-    /// clicking it sits you down for family dinner (DinnerJoined). The DayDirector does the rest: the dinner card,
-    /// the clock skipping ahead, the full stomach. Once a day.
+    /// clicking it sits you down for family dinner (DinnerJoined). The DayDirector does the rest: you sit (SitPoint),
+    /// the family comes to the table, the story's questions, then the dinner card, the clock skipping ahead, the full
+    /// stomach, and you're up beside the chair (GetUpPoint). Once a day.
     /// </summary>
     public class DinnerSeat : MonoBehaviour, IInteractable {
         [SerializeField] private DayPlan plan;
@@ -14,6 +15,10 @@ namespace TroUble.Interaction {
         [SerializeField] private float setEarly = 0.15f;
         [Tooltip( "The plate and glass: shown while dinner is on the table." )]
         [SerializeField] private GameObject[] whileServed;
+        [Tooltip( "Where your eyes are sitting in your chair, facing the table." )]
+        [SerializeField] private Transform sitPoint;
+        [Tooltip( "Where you stand after dinner, beside the chair, facing the way to go." )]
+        [SerializeField] private Transform getUpPoint;
 
         [Header( "Channels" )]
         [SerializeField] private ClockChannel clockTicked;
@@ -25,6 +30,9 @@ namespace TroUble.Interaction {
         private int shown = -1;     // -1 unknown, 0 hidden, 1 served
 
         private bool Open => hour >= plan.DinnerHour - setEarly && hour < plan.DinnerHour + plan.DinnerWindowHours && joinedOnDay != day;
+
+        public Transform SitPoint => sitPoint;
+        public Transform GetUpPoint => getUpPoint;
 
         public string Prompt => "Sit down for dinner";
         public float HoldTime => 0f;

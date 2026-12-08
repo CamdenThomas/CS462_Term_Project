@@ -20,7 +20,8 @@ namespace TroUble.EditorTools {
     ///   Doors: six-panel walnut room doors, honey-oak cathedral cabinet doors (their faces mapped whole), walnut trim.
     ///   Dressing: carpet in the bedrooms, curtains, thrift-store art (and the marks where pictures used to hang),
     ///     water stains, drip marks, sun-faded halos round the windows and darker patches where furniture stood, outlets,
-    ///     a walnut cap on the stair railing, the pencil height marks and torn paper in your closet, and the bookcases.
+    ///     a walnut cap on the stair railing, the pencil height marks by your closet door, the torn paper in it, and the bookcases.
+    ///   Story props: what the week's story changes in the house (HouseDressing.Story.cs).
     /// </summary>
     public static partial class HouseDressing {
         const string Tex = HouseTextures.Dir, CC0 = "Assets/Project/DriveAssets/Textures/CC0/", Mat = "Assets/Project/Art/Materials/", HMat = Mat + "House/";
@@ -104,6 +105,7 @@ namespace TroUble.EditorTools {
             Boxes( root );
             FloorBand( root, dress );
             Props( root, dress );
+            StoryProps( root, dress );
             AssetDatabase.SaveAssets();
         }
 
@@ -903,11 +905,13 @@ namespace TroUble.EditorTools {
             Block( holder, "Base_OverStairs", bs, made["Walnut"], false );
         }
 
-        // Your closet: the old paper has torn up by the ceiling, and someone measured children on the wall by the door.
+        // Your closet: the old paper has torn up by the ceiling, and someone measured children on the bedroom wall
+        // just left of its door.
         static void Closet( Transform dress ) {
             var holder = new GameObject( "Closet" ).transform; holder.SetParent( dress, false );
-            // East wall inside the closet (x 1.725, facing west), beside the doorway: 0.6 m to 1.7 m up.
-            Quad( holder, "HeightMarks", made["Marks"], new Vector3( 1.725f, 2.8f + 0.6f + 0.55f, 5.92f ), Vector3.left, Vector3.up, new Vector2( 0.5f, 1.1f ), "Marks" );
+            // Bedroom side of the closet wall (z 6.475, facing the room), between the door casing and the corner:
+            // 0.6 m to 1.7 m up.
+            Quad( holder, "HeightMarks", made["Marks"], new Vector3( 1.58f, 2.8f + 0.6f + 0.55f, 6.475f ), Vector3.forward, Vector3.up, new Vector2( WallDecals.MarksW, 1.1f ), "Marks" );
             // Back wall (z 5.075, facing the door), high up.
             Quad( holder, "Tear", made["Tear"], new Vector3( 1.15f, 5.05f, 5.075f ), Vector3.forward, Vector3.up, new Vector2( 0.5f, 0.5f ), "Tear" );
         }

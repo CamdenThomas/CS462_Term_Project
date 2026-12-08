@@ -12,6 +12,8 @@ namespace TroUble.Interaction {
         [SerializeField] private SfxCue pickupSound;    // optional
         [Tooltip( "Optional: where this lives when restored (the brother's vent), instead of lying at its first pose." )]
         [SerializeField] private Stash homeStash;
+        [Tooltip( "Only the story hands this one out (a StoryGift): never picked as the stand-in for another copy of the item." )]
+        [SerializeField] private bool storyOnly;
 
         private bool collected;
         private IInteractor lastAsked;
@@ -82,7 +84,7 @@ namespace TroUble.Interaction {
             if ( item == null ) { return null; }
             ItemPickup any = null;
             foreach ( ItemPickup p in FindObjectsByType<ItemPickup>( FindObjectsInactive.Include, FindObjectsSortMode.None ) ) {
-                if ( p.item != item ) { continue; }
+                if ( p.item != item || p.storyOnly ) { continue; }
                 if ( !p.gameObject.activeSelf ) { return p; }
                 any ??= p;
             }

@@ -12,6 +12,8 @@ using TroUble.Events;
 /// <summary>
 /// Plays an ending when one is reached: a flash and a boom (for the explosion), the world stops, then a card with
 /// the ending's title and text and two buttons, Try again and Main menu. Unlocks the ending in the menu's gallery.
+/// An ending is the end of that life: the save slot is wiped. Try again starts a new one in the same slot, from
+/// Monday; Main menu leaves the slot empty.
 /// It builds its own UI when needed, so it only needs the channel and the gallery order wired.
 /// </summary>
 public class EndingScreen : MonoBehaviour
@@ -57,6 +59,7 @@ public class EndingScreen : MonoBehaviour
         Reached = ending;
         int slot = galleryOrder.IndexOf(ending);
         if (slot >= 0) EndingSaves.Unlock(slot);
+        SlotSaves.Delete(SlotSaves.Active);
         StartCoroutine(Play(ending, slot));
     }
 
@@ -231,11 +234,17 @@ public class EndingScreen : MonoBehaviour
         card.transform.SetParent(cover.transform.parent, false);
         Stretch((RectTransform)card.transform);
 
-        string number = slot >= 0 ? $"ENDING {slot + 1} OF {EndingSaves.Count}" : "ENDING";
+        string number = !string.IsNullOrEmpty(ending.Heading) ? ending.Heading.ToUpperInvariant()
+            : slot >= 0 ? $"ENDING {slot + 1} OF {EndingSaves.Count}" : "ENDING";
         Label(card.transform, "Number", number, title, 46f, new Color(0.85f, 0.65f, 0.25f), new Vector2(0f, 250f), new Vector2(1400f, 70f));
         Label(card.transform, "Title", ending.Title.ToUpperInvariant(), title, 140f, new Color(1f, 0.96f, 0.86f), new Vector2(0f, 140f), new Vector2(1600f, 170f));
         Label(card.transform, "Text", ending.Description, body, 34f, new Color(0.86f, 0.82f, 0.74f), new Vector2(0f, -30f), new Vector2(1100f, 200f));
-        Button(card.transform, "TryAgain", "TRY AGAIN", title, new Vector2(-230f, -250f), () => Load(SceneManager.GetActiveScene().buildIndex, null));
+        // Not a game over (the end of the week): play it again rather than try again.
+        Button(card.transform, "TryAgain", slot >= 0 ? "TRY AGAIN" : "PLAY AGAIN", title, new Vector2(-230f, -250f), () =>
+        {
+            SlotSaves.CreateNew(SlotSaves.Active);   // a new life, from Monday
+            Load(SceneManager.GetActiveScene().buildIndex, null);
+        });
         Button(card.transform, "Menu", "MAIN MENU", title, new Vector2(230f, -250f), () => Load(-1, menuSceneName));
     }
 

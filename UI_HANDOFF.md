@@ -65,8 +65,8 @@ Menu designs for TroUble (Trouble Magnet), made in Figma. This note lives in Git
 
 ```
 Main menu
-  |- New Game  -> Save Slot (New Game)  -> \[Overwrite popup if the slot is filled] -> Childhood, week 1
-  |- Load Game -> Save Slot (Load Game) -> resume the saved stage and week
+  |- Play      -> Save Slot -> empty slot: new game (Childhood, week 1)
+                            -> filled slot: popup with Continue (the morning it was saved) / Cancel / Overwrite
   |- Options   -> Options (Audio / Controls / Display tabs)
   |- Gallery   -> (not designed yet)
   |- Quit      -> Quit confirmation popup
@@ -107,7 +107,7 @@ Each card shows: slot number, stage name, week and a key stat, playtime, save da
 
 ### Empty Slot
 
-Dashed outline, text "EMPTY SLOT". On the Load Game screen it is dimmed and shows "NO SAVE".
+Dashed outline, text "EMPTY SLOT". Clicking it starts a new game there.
 
 ### Built from the reference screens (no separate image)
 
@@ -124,8 +124,8 @@ Title "PAUSED" with a yellow pause icon. Below it, a line showing the current st
 
 * Menu items turn yellow and show the magnet icon on hover.
 * Only **one** slot card can be selected at a time.
-* **New Game:** empty slots can be selected to start a game. Filled slots ask "Overwrite save?" first.
-* **Load Game:** filled slots can be loaded. Empty slots are disabled.
+* **Play:** an empty slot starts a new game. A filled slot asks Continue / Cancel / Overwrite.
+* An ending wipes its slot (that life is over).
 * Deleting a save asks for confirmation.
 * Options tabs (Audio, Controls, Display) switch the panel content. The selected tab is yellow with an underline.
 * BACK always returns to the Main menu.

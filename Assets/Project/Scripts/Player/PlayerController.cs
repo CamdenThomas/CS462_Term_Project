@@ -33,6 +33,8 @@ namespace TroUble.Player {
         [SerializeField] private float lyingPitchMax = 10f;
         [Tooltip( "Seconds the eyes take to rise from the pillow to standing height when you get up." )]
         [SerializeField] private float getUpTime = 0.7f;
+        [Tooltip( "Seconds the eyes take to settle into a seat (sitting down at dinner)." )]
+        [SerializeField] private float sitDownTime = 0.5f;
 
         private CharacterController body;
         private Vector2 moveInput;
@@ -41,6 +43,7 @@ namespace TroUble.Player {
         private bool crouched;
         private bool hidden;
         private bool lying;
+        private bool seated;           // at the dinner table: no walking until PlaceAt stands you up somewhere
         private bool moveReleased;     // lying down, moving only gets you up once the keys were let go first
         private Transform getUpPoint;
         private float verticalSpeed;
@@ -48,6 +51,7 @@ namespace TroUble.Player {
         public MoveMode Mode { get; private set; }
         public Vector3 Velocity { get; private set; }
         public bool IsLying => lying;
+        public bool IsSeated => seated;
         /// <summary>Shoulder width in metres (what a vent has to fit). Growth will raise it.</summary>
         public float BodyWidth { get => bodyWidth; set => bodyWidth = value; }
 
@@ -81,6 +85,11 @@ namespace TroUble.Player {
                 Mode = MoveMode.Hidden;
                 if ( moveInput.sqrMagnitude < 0.01f ) { moveReleased = true; }
                 else if ( moveReleased ) { GetUp(); }
+                return;
+            }
+            if ( seated ) {
+                Mode = MoveMode.Hidden;
+                Velocity = Vector3.zero;
                 return;
             }
             UpdateMode();
@@ -174,6 +183,25 @@ namespace TroUble.Player {
         }
 
         /// <summary>
+        /// Sit down at a table: the eyes glide to `eyes`, facing its way. You stay put (looking around is fine) until
+        /// PlaceAt stands you up somewhere.
+        /// </summary>
+        public void SitAt( Transform eyes ) {
+            if ( lying || hidden ) { return; }
+            Pose from = look.EyePose;
+            seated = true;
+            body.enabled = false;
+            float eye = crouched ? crouchEye : standEye;
+            transform.position = eyes.position - Vector3.up * eye;
+            transform.rotation = Quaternion.Euler( 0f, eyes.eulerAngles.y, 0f );
+            look.ResetPitchRange();
+            look.SetPitch( Mathf.DeltaAngle( 0f, eyes.eulerAngles.x ) );
+            look.BlendFrom( from, sitDownTime );
+            verticalSpeed = 0f;
+            Velocity = Vector3.zero;
+        }
+
+        /// <summary>
         /// Out of bed, standing beside it. Smooth: the eyes rise from the pillow instead of cutting (off for moves that
         /// happen behind a black card, where nobody would see the glide).
         /// </summary>
@@ -188,6 +216,7 @@ namespace TroUble.Player {
 
         /// <summary>Stand the player at a spot, facing the way it faces.</summary>
         public void PlaceAt( Transform spot ) {
+            seated = false;
             body.enabled = false;
             transform.position = spot.position;
             transform.rotation = Quaternion.Euler( 0f, spot.eulerAngles.y, 0f );

@@ -21,7 +21,7 @@ No recording? Free CC0 gibberish clips on freesound.org are safe to ship. Avoid 
 
 ## Lines (BarkSets)
 
-`Data/Dialogue/Barks_*.asset` hold every line, grouped by trigger (`Suspicious`, `CaughtSeen`, `DistractionFound`, and so on). Add or edit lines in the Inspector. `{first}`, `{middle}` and `{last}` become the player's name (Sam James Carter for now, set in `Speaker`).
+`Data/Dialogue/Barks_*.asset` hold every line, grouped by trigger (`Suspicious`, `CaughtSeen`, `DistractionFound`, and so on). Add or edit lines in the Inspector. `{first}`, `{middle}` and `{last}` become the player's name (set in `Speaker`), but no line uses them right now: the kid has no name, so Mom says "Sweetie", Dad "Kiddo" and the brother "the dweeb", and lines either parent can say (a distraction's blame lines) just say "You."
 
 To make someone talk from code (a distraction, a chore, the brother menu):
 

@@ -404,6 +404,16 @@ namespace TroUble.Player {
             Refocus();
         }
 
+        /// <summary>Sit down at the dinner table (eyes at `eyes`): no walking until the day stands you up.</summary>
+        public void SitAt( Transform eyes ) {
+            ExitHide();
+            CancelHold();
+            controller.SitAt( eyes );
+            Refocus();
+        }
+
+        public bool IsSeated => controller.IsSeated;
+
         /// <summary>Out of any hiding spot and out of bed, standing (before being moved somewhere by the day).</summary>
         public void StandUp() {
             ExitHide();

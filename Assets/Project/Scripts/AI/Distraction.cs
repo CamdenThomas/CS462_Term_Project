@@ -32,7 +32,7 @@ namespace TroUble.AI {
         [Tooltip( "Seen this close to it while they're dealing with it = blamed." )]
         [SerializeField] protected float blameRadius = 3f;
         [SerializeField] protected float blameSuspicion = 20f;
-        [SerializeField] protected List<string> blameLines = new() { "Was that you?", "{first}. Did you do this?" };
+        [SerializeField] protected List<string> blameLines = new() { "Was that you?", "You. Did you do this?" };
         [SerializeField] private FloatChannel suspicionRaised;
         [SerializeField] private ClockChannel clockTicked;
 
@@ -41,6 +41,9 @@ namespace TroUble.AI {
 
         /// <summary>Broken and not fixed yet.</summary>
         public bool Broken { get; private set; }
+        /// <summary>Still actually going, for things that only work while it does (EndingTrap): broken, by default.
+        /// The tub overrides it: only while the water runs, not while Mom mops up after turning it off.</summary>
+        public virtual bool Going => Broken;
         /// <summary>Times it was set off today.</summary>
         public int TimesToday { get; private set; }
         /// <summary>Who's dealing with it, or null.</summary>

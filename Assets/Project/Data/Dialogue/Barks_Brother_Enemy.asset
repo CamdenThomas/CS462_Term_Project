@@ -22,8 +22,8 @@ MonoBehaviour:
     - "Ha. No."
   - trigger: 20
     lines:
-    - "Mooom, {first}'s out of bed!"
-    - "MOM! {first}'s in the kitchen!"
+    - "Mooom, the dweeb's out of bed!"
+    - "MOM! The dweeb's in the kitchen!"
   - trigger: 21
     lines:
     - "You're dead."

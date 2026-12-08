@@ -16,7 +16,8 @@ namespace TroUble.Rules {
     ///   in your room), the cookie cabinet left open.
     /// A lie she can see through costs Suspicion, Family Trust and an extra chore. Owning up costs a little
     /// Suspicion, but if she had nothing on you, it earns some trust. Blaming your brother costs Brother Bond,
-    /// believed or not. She only asks if she finds you in your room, once a day.
+    /// believed or not. Once a day. If the cookie went missing she always asks before the day is over: at her room
+    /// check if she finds you there, and otherwise when you go to sleep (the DayDirector has her wake you: AskNow).
     /// </summary>
     public class CookieInterrogation : MonoBehaviour {
         public enum Answer { Admit, Brother, Dad, NoIdea }
@@ -64,6 +65,9 @@ namespace TroUble.Rules {
         public bool Asking => asking;
         public bool TakenToday => takenToday;
         public bool AskedToday => askedToday;
+        public ParentAI Mom => mom;
+        /// <summary>The cookie's gone today and she hasn't asked about it yet.</summary>
+        public bool StillToAsk => takenToday && !askedToday && !asking && !JarFull && hands != null;
 
         private void OnEnable() {
             if ( mom != null ) { mom.RoomChecked += OnRoomChecked; }
@@ -138,6 +142,12 @@ namespace TroUble.Rules {
             // Holding it right in front of her: that's a catch, not a question.
             if ( inventory.VisibleContraband() == cookie ) { return; }
             StartCoroutine( Ask() );
+        }
+
+        /// <summary>Ask now (she woke you up for it). Waits until it's answered. Nothing if there's nothing to ask.</summary>
+        public IEnumerator AskNow() {
+            if ( !StillToAsk ) { yield break; }
+            yield return Ask();
         }
 
         // ---- Evidence ----

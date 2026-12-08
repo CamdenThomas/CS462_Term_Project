@@ -10,7 +10,7 @@ namespace TroUble.UI {
     /// <summary>
     /// A conversation box across the bottom of the screen: who's talking, what they say, and your possible replies.
     /// The game is frozen while it's up. Pick a reply with its number key, or move the highlight with W/S (or the
-    /// arrows) and press Use. With no replies it's just "Use to continue". The pick goes out on DialogueChosen.
+    /// arrows) and press Enter or Use. With no replies it's just "Enter or Use to continue". The pick goes out on DialogueChosen.
     /// Only listens to channels and the InputReader, so whoever asks the question never touches UI.
     /// </summary>
     public class DialogueBoxUI : MonoBehaviour {
@@ -62,8 +62,8 @@ namespace TroUble.UI {
             speaker.text = info.Speaker;
             line.text = info.Line;
             footer.text = HasOptions
-                ? $"1-{info.Options.Length} or W/S, then {input.UseKeyLabel}"
-                : $"{input.UseKeyLabel} to continue";
+                ? $"1-{info.Options.Length}, or W/S then Enter or {input.UseKeyLabel}"
+                : $"Enter or {input.UseKeyLabel} to continue";
             Redraw();
             GameFreeze.Freeze( this );
             root.SetActive( true );
@@ -74,7 +74,12 @@ namespace TroUble.UI {
         private bool HasOptions => current.Options != null && current.Options.Length > 0;
 
         private void Update() {
-            if ( !open || !HasOptions || Keyboard.current == null || Time.unscaledTime - shownAt < minShowTime ) { return; }
+            if ( !open || Keyboard.current == null || Time.unscaledTime - shownAt < minShowTime ) { return; }
+            if ( Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.numpadEnterKey.wasPressedThisFrame ) {
+                Choose( HasOptions ? selected : 0 );
+                return;
+            }
+            if ( !HasOptions ) { return; }
             for ( int i = 0; i < current.Options.Length && i < 9; i++ ) {
                 if ( Keyboard.current[Key.Digit1 + i].wasPressedThisFrame || Keyboard.current[Key.Numpad1 + i].wasPressedThisFrame ) { Choose( i ); return; }
             }

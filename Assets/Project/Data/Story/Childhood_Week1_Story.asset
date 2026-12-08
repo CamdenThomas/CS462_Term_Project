@@ -16,7 +16,7 @@ MonoBehaviour:
   - Id: "mon_chart"
     Day: 0
     Moment: 0
-    Text: "There's a new chore chart on the fridge. Your name is at the top in Mom's capital letters. Your brother's is at the bottom, smaller, like an afterthought."
+    Text: "Over cereal, Mom reads you your list of chores, counting them off on her fingers. Then she reads your brother his. His list is shorter. His list is always shorter."
     Check: 0
     NeedsTraits: []
     RequiresFlags: []
@@ -72,7 +72,7 @@ MonoBehaviour:
   - Id: "tue_height"
     Day: 1
     Moment: 0
-    Text: "Before school Mom stands you against the inside of your closet door and draws a pencil line on top of your head. Half an inch since summer. \"You're getting big,\" she says. She doesn't sound happy about it.\n\nNext to your K and your brother's D there's a third row of marks, newer than both, labeled ELLIE. Mom doesn't look at them."
+    Text: "Getting dressed, you notice the pencil marks on the wall by your closet door again: TOM and BEA, ages and heights, from whoever lived here before your family did. Nobody ever painted over them. Beside them is a darker row, newer than the rest, that just says ELLIE.\n\nThere are no marks for you. Nobody ever measured you."
     Check: 0
     NeedsTraits: []
     RequiresFlags: []
@@ -151,6 +151,49 @@ MonoBehaviour:
       Speaker: ""
       Line: ""
       Options: []
+  - Id: "wed_favor"
+    Day: 2
+    Moment: 0
+    Text: "Before the bus, your brother catches you in the hall, still in his pajamas."
+    Check: 0
+    NeedsTraits: []
+    RequiresFlags: []
+    BlockedByFlags:
+    - "brother_trusts_you"
+    - "brother_owes_you"
+    - "told_on_brother"
+    SetsFlag: ""
+    TraitChanges: []
+    Choice:
+      Speaker: "Brother"
+      Line: "\"You skipped dinner, so listen up. After school today I'm going out. If Mom asks, I'm at the library. Got it?\""
+      Options:
+      - Text: "Got it."
+        Reply: "\"You're alright, kid.\" He messes up your hair on his way past."
+        SetsFlag: "brother_trusts_you"
+        AlsoSetsFlag: "brother_going_out"
+        TraitChanges:
+        - Trait: 5
+          Amount: 1
+        Suspicion: 0
+      - Text: "What do I get?"
+        Reply: "He stares at you. \"...Fine. A candy bar. Don't push it.\""
+        SetsFlag: "brother_owes_you"
+        AlsoSetsFlag: "brother_going_out"
+        TraitChanges:
+        - Trait: 2
+          Amount: 1
+        Suspicion: 0
+      - Text: "I'm telling Mom."
+        Reply: "\"You wouldn't.\" You would. Before the bus even comes, you do. He's grounded for the rest of the week."
+        SetsFlag: "told_on_brother"
+        AlsoSetsFlag: ""
+        TraitChanges:
+        - Trait: 5
+          Amount: -2
+        - Trait: 4
+          Amount: 1
+        Suspicion: 0
   - Id: "wed_practice"
     Day: 2
     Moment: 1
@@ -191,6 +234,7 @@ MonoBehaviour:
     - "brother_going_out"
     BlockedByFlags: []
     SetsFlag: ""
+    ReplacesFlavor: 1
     TraitChanges: []
     Choice:
       Speaker: "Mom"
@@ -236,6 +280,7 @@ MonoBehaviour:
     - "told_on_brother"
     BlockedByFlags: []
     SetsFlag: ""
+    ReplacesFlavor: 1
     TraitChanges: []
     Choice:
       Speaker: ""
@@ -345,7 +390,7 @@ MonoBehaviour:
     RequiresFlags:
     - "sold_out_brother"
     BlockedByFlags: []
-    SetsFlag: ""
+    SetsFlag: "sign_keep_out"
     TraitChanges: []
     Choice:
       Speaker: ""
@@ -360,7 +405,7 @@ MonoBehaviour:
     RequiresFlags:
     - "told_on_brother"
     BlockedByFlags: []
-    SetsFlag: ""
+    SetsFlag: "sign_no_snitches"
     TraitChanges: []
     Choice:
       Speaker: ""
@@ -409,6 +454,7 @@ MonoBehaviour:
     RequiresFlags: []
     BlockedByFlags: []
     SetsFlag: ""
+    ReplacesFlavor: 1
     TraitChanges: []
     Choice:
       Speaker: "Dad"
@@ -451,7 +497,7 @@ MonoBehaviour:
     RequiresFlags:
     - "asked_about_ray"
     BlockedByFlags: []
-    SetsFlag: ""
+    SetsFlag: "hall_picture_gone"
     TraitChanges: []
     Choice:
       Speaker: ""
@@ -460,7 +506,7 @@ MonoBehaviour:
   - Id: "fri_fair"
     Day: 4
     Moment: 0
-    Text: "Friday. Science fair day. Mom says she and Dad will \"try to make it\" if work lets out. Your brother says nothing, but he's up early for once."
+    Text: "Friday. Science fair day. Mom says she and Dad will \"try to make it\" if they can get away. Your brother says nothing, but he's up early for once."
     Check: 0
     NeedsTraits: []
     RequiresFlags: []
@@ -508,7 +554,7 @@ MonoBehaviour:
   - Id: "fri_parents_came"
     Day: 4
     Moment: 1
-    Text: "Right before the end, Mom and Dad come in, still in their work clothes. Dad takes a picture of you with your ribbon. Mom fixes your collar for it."
+    Text: "Right before the end, Mom and Dad come in, Dad still in his work clothes. Dad takes a picture of you with your ribbon. Mom fixes your collar for it."
     Check: 0
     NeedsTraits:
     - Trait: 4
@@ -570,6 +616,7 @@ MonoBehaviour:
     - "asked_about_ray"
     BlockedByFlags: []
     SetsFlag: ""
+    ReplacesFlavor: 1
     TraitChanges:
     - Trait: 5
       Amount: 1
@@ -597,26 +644,12 @@ MonoBehaviour:
   - Id: "fri_silent"
     Day: 4
     Moment: 2
-    Text: "Your brother hasn't said a word to you all week. He doesn't start now."
+    Text: "Your brother hasn't said a word to you in days. He doesn't start now."
     Check: 0
     NeedsTraits:
     - Trait: 5
       Comparison: 1
       Value: -1
-    RequiresFlags: []
-    BlockedByFlags: []
-    SetsFlag: ""
-    TraitChanges: []
-    Choice:
-      Speaker: ""
-      Line: ""
-      Options: []
-  - Id: "fri_end"
-    Day: 4
-    Moment: 3
-    Text: "That was one week. You're eight.\n\nTen more years of this."
-    Check: 0
-    NeedsTraits: []
     RequiresFlags: []
     BlockedByFlags: []
     SetsFlag: ""

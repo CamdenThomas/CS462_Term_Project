@@ -228,8 +228,8 @@ The menus follow the Figma designs in [UI_HANDOFF.md](UI_HANDOFF.md): a night-ti
 - **Interaction prompts:** context prompts such as "E: Open", "E: Hide", or "E: Wash dishes" appear near objects, with a progress bar for timed tasks and hold-to-use actions.
 - **Brother menu:** a radial menu of favors that opens only when the player finds and talks to the brother. Each favor shows its cost, and the options change with Brother Bond, so a hostile brother may refuse or threaten to snitch.
 - **Report card:** between stages, life traits are shown as letter grades from A to F, with a short comment written by the parents.
-- **Endings:** an ending screen closes each run, and the main menu's Ending Gallery shows locked endings as silhouettes with hints.
-- **Menus:** the main menu offers New Game, Load Game, Options, Gallery, and Quit. New Game and Load Game open three save slots, each showing the stage, week, playtime, and save date; starting over a filled slot asks to overwrite it. Options has Audio, Controls, and Display tabs. The pause menu (Esc) offers Resume, Save Game, Options, and Quit to Menu, which asks for confirmation first.
+- **Endings:** an ending screen closes each run and wipes its save slot (Try Again starts a new life from Monday). The main menu's Ending Gallery shows found endings with their picture; the rest are dark "???" cards, and clicking one shows its hint until you leave the gallery. Slots with no ending yet say Coming soon.
+- **Menus:** the main menu offers Play, Settings, Ending Gallery, and Quit. Play opens three save slots, each showing the stage, week and day, playtime, and save date. An empty slot starts a new game; a filled one asks Continue, Cancel, or Overwrite. The game saves itself at the start of every morning, and Continue resumes that morning with the week's story so far. Options has Audio, Controls, and Display tabs. The pause menu (Esc) offers Resume, Settings, and Quit to Menu, which asks for confirmation first.
 
 ### Controls
 

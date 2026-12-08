@@ -172,6 +172,29 @@ namespace TroUble.Rules {
             foreach ( TraitDelta delta in deltas ) { AddTrait( delta.Trait, delta.Amount ); }
         }
 
+        // ---- Saves ----
+
+        /// <summary>All six traits, in TraitType order (for the save slot).</summary>
+        public List<int> TraitValues() {
+            var values = new List<int>();
+            foreach ( TraitType trait in System.Enum.GetValues( typeof( TraitType ) ) ) { values.Add( Trait( trait ) ); }
+            return values;
+        }
+
+        /// <summary>Back to how things were at a save: the meters (negative = keep the start value) and the traits.</summary>
+        public void Restore( MeterSnapshot saved, IReadOnlyList<int> traitValues ) {
+            if ( saved.Hunger >= 0f ) { meters.Hunger = saved.Hunger; }
+            if ( saved.Energy >= 0f ) { meters.Energy = saved.Energy; }
+            if ( saved.Fun >= 0f ) { meters.Fun = saved.Fun; }
+            meters.Suspicion = Mathf.Max( 0f, saved.Suspicion );
+            traits.Clear();
+            var all = (TraitType[])System.Enum.GetValues( typeof( TraitType ) );
+            for ( int i = 0; traitValues != null && i < traitValues.Count && i < all.Length; i++ ) {
+                if ( traitValues[i] != 0 ) { traits[all[i]] = traitValues[i]; }
+            }
+            Publish();
+        }
+
         private void Publish() {
             meters.Hunger = Mathf.Clamp( meters.Hunger, 0f, 100f );
             meters.Energy = Mathf.Clamp( meters.Energy, 0f, 100f );

@@ -113,6 +113,14 @@ namespace TroUble.Rules {
             return true;
         }
 
+        /// <summary>Extra chores waiting for tomorrow's list (for the save slot).</summary>
+        public IReadOnlyList<TaskData> Tomorrow => tomorrow;
+
+        /// <summary>A chore on the next day's list (loading a save).</summary>
+        public void AddForTomorrow( TaskData task ) {
+            if ( task != null && !tomorrow.Contains( task ) ) { tomorrow.Add( task ); }
+        }
+
         private int IndexOf( TaskData task ) {
             for ( int i = 0; i < tasks.Count; i++ ) {
                 if ( tasks[i].Task == task ) { return i; }

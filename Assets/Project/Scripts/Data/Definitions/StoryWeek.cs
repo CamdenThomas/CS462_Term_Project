@@ -35,6 +35,9 @@ namespace TroUble.Data {
         [Tooltip( "Set when the beat is shown (leave empty for none)." )]
         public string SetsFlag;
         public List<TraitDelta> TraitChanges = new();
+        [Tooltip( "This beat sets the scene itself (says what's for dinner, or the mood at the table), so the card " +
+                  "leaves out its random line (DayPlan's School/Dinner Flavor) that could contradict it." )]
+        public bool ReplacesFlavor;
 
         [Header( "Question (optional; not on the recap)" )]
         public StoryChoice Choice = new();

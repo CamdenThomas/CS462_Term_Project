@@ -74,6 +74,25 @@ namespace TroUble.Player {
             return true;
         }
 
+        /// <summary>
+        /// Handed something (a present under your pillow): into a pocket if there's room, else into an empty hand.
+        /// From is the world object it stands for (what the hand shows, what Drop puts down). False if both are full.
+        /// </summary>
+        public bool Receive( ItemData item, ItemPickup from ) {
+            if ( item == null ) { return false; }
+            if ( !PocketsFull ) {
+                pockets.Add( item );
+                pocketSources.Add( from );
+                Publish( $"{item.DisplayName} in your pocket" );
+                return true;
+            }
+            if ( held != null ) { return false; }
+            held = item;
+            heldSource = from;
+            Publish( null );
+            return true;
+        }
+
         public bool Has( ItemData item ) { return item != null && ( held == item || pockets.Contains( item ) ); }
 
         // ---- Hand and pockets ----

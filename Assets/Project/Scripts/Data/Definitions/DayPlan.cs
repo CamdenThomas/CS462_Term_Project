@@ -80,16 +80,17 @@ namespace TroUble.Data {
         [field: Header( "Words" )]
         [field: SerializeField] public List<string> DayNames { get; private set; } =
             new() { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday" };
-        [field: Tooltip( "One of these is added to every school card at random." )]
+        [field: Tooltip( "One of these is added to the school card at random, never the same one twice in a week. Keep them " +
+                         "clear of the story (Wednesday's 'library' lie), and a beat can leave them off (Replaces Flavor)." )]
         [field: SerializeField, TextArea] public List<string> SchoolFlavor { get; private set; } = new() {
             "Someone traded you half a sandwich for a rock. Good deal.",
             "Recess was cut short because of a bee.",
             "The substitute didn't know anyone's name.",
-            "You saw a kid throw up on the bus. Not you, at least.",
-            "Library day. You checked out the book with the scariest cover."
+            "You saw a kid throw up on the bus. Not you, at least."
         };
 
-        [field: Tooltip( "One of these goes on the dinner card at random." )]
+        [field: Tooltip( "One of these goes on the dinner card at random, never the same one twice in a week. A beat that " +
+                         "says what's for dinner leaves it off (Replaces Flavor)." )]
         [field: SerializeField, TextArea] public List<string> DinnerFlavor { get; private set; } = new() {
             "Spaghetti. Dad asks how school was. You say \"fine.\"",
             "Meatloaf again. Nobody says anything about the meatloaf.",

@@ -111,6 +111,7 @@ namespace TroUble.AI {
         private int day;
         private float hour;
         private int entryIndex = -1;
+        private int pinned = -1;       // held at this entry whatever the clock says (at the table until dinner's over)
         private int stopIndex;
         private bool arrived;
         private bool done;
@@ -148,8 +149,8 @@ namespace TroUble.AI {
         public bool Dozing => dozing;
         public bool OnErrand => errand != null;
         public Errand CurrentErrand => errand;
-        /// <summary>Home, awake, not mid-call or mid-check, not already busy: someone who can go and see.</summary>
-        public bool Available => hasTime && entries.Count > 0 && !IsHidden && errand == null && !Blocking && !dozing;
+        /// <summary>Home, awake, not mid-call or mid-check, not already busy, not at dinner: someone who can go and see.</summary>
+        public bool Available => hasTime && entries.Count > 0 && !IsHidden && errand == null && !Blocking && !dozing && pinned < 0;
         /// <summary>The TV she's watching, or null.</summary>
         public TVSet Watching => watching;
         /// <summary>For tests: what the errand is doing ("Walk", "Work", "WalkToYou", "LookIn") or "".</summary>
@@ -186,6 +187,55 @@ namespace TroUble.AI {
 
         /// <summary>Say a line out loud (blame, a grumble).</summary>
         public void SayLine( string line ) { if ( speaker != null && !string.IsNullOrEmpty( line ) ) { speaker.SayLine( line ); } }
+
+        // ---- Dinner and a late visit (the DayDirector asks for these) ----
+
+        /// <summary>Held at one entry (the dinner table) by PinTo.</summary>
+        public bool Pinned => pinned >= 0;
+        /// <summary>Sitting where she's meant to be, settled in (not still easing onto the chair, not off on an errand).</summary>
+        public bool Seated => IsSitting && !seating && errand == null && entryIndex == Wanted && IsSeat( Current.Activity );
+
+        /// <summary>
+        /// Family dinner: drop whatever she's doing, go and sit in her seat from the schedule entry in effect at
+        /// `hour`, and stay there whatever the clock says until Unpin. False if that entry isn't a seat (she's out).
+        /// </summary>
+        public bool PinTo( float atHour ) {
+            if ( entries.Count == 0 ) { return false; }
+            int index = IndexAt( atHour );
+            if ( !IsSeat( entries[index].Activity ) ) { return false; }
+            pinned = index;
+            if ( errand != null ) { EndErrand( true ); }
+            else if ( entryIndex != pinned ) { Begin( pinned ); }
+            return true;
+        }
+
+        /// <summary>Dinner's over: back to the schedule.</summary>
+        public void Unpin() { pinned = -1; }
+
+        /// <summary>At the pinned seat right now, without the walk (she was taking too long).</summary>
+        public void SnapToSeat() {
+            if ( pinned < 0 ) { return; }
+            EndErrand( false );
+            Snap( pinned );
+        }
+
+        /// <summary>
+        /// Standing in your doorway, looking in (woken up or not, she wants a word). After `seconds` of game time she
+        /// goes back to her schedule. False if there's no YourDoor waypoint.
+        /// </summary>
+        public bool StandInYourDoorway( float seconds ) {
+            Waypoint door = Waypoint.Find( "YourDoor" );
+            if ( door == null ) { return false; }
+            EndErrand( false );
+            GetUp( false );
+            Hide( false, false );
+            alerted = false;
+            errand = new Errand { Spot = door.transform };
+            leg = Leg.LookIn;
+            timer = seconds;
+            agent.Warp( door.ApproachPoint, door.transform.rotation );
+            return true;
+        }
 
         private void Awake() {
             ownLights = GetComponentsInChildren<Light>( true );
@@ -226,8 +276,11 @@ namespace TroUble.AI {
             day = time.Day;
             hour = time.Hour;
             if ( jump ) { EndErrand( false ); }
-            if ( jump && entries.Count > 0 ) { Snap( IndexAt( hour ) ); }
+            if ( jump && entries.Count > 0 ) { Snap( Wanted ); }
         }
+
+        // The entry to be doing: the pinned one (dinner), else whatever the clock says.
+        private int Wanted => pinned >= 0 ? pinned : IndexAt( hour );
 
         // The entry in effect: the latest one that has started. Before the first, last night's last entry.
         private int IndexAt( float h ) {
@@ -245,7 +298,7 @@ namespace TroUble.AI {
         private void Update() {
             if ( !hasTime || entries.Count == 0 || Time.deltaTime <= 0f ) { return; }
 
-            int wanted = IndexAt( hour );
+            int wanted = Wanted;
             if ( wanted != entryIndex && !Blocking && errand == null ) { Begin( wanted ); }
             if ( IsHidden ) { return; }
 
@@ -668,7 +721,7 @@ namespace TroUble.AI {
             agent.SetPace( 1f );
             e.Done?.Invoke();
             e.Done = null;
-            if ( resume && entries.Count > 0 ) { Begin( IndexAt( hour ) ); }
+            if ( resume && entries.Count > 0 ) { Begin( Wanted ); }
         }
 
         private void OnSpotted( Vector3 where ) {

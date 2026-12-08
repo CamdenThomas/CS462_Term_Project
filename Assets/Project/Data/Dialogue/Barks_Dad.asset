@@ -38,7 +38,7 @@ MonoBehaviour:
     - Your brother says hi.
   - trigger: 7
     lines:
-    - '{first}. Living room.'
+    - 'Kiddo. Living room.'
   - trigger: 8
     lines:
     - Why is the Wi-Fi down AGAIN?
